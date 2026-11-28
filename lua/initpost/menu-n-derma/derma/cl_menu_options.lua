@@ -1,9 +1,9 @@
 hg.settings = hg.settings or {}
 hg.settings.tbl = hg.settings.tbl or {}
 
-function hg.settings:AddOpt( strCategory, strConVar, strTitle, bDecimals, bString, category )
+function hg.settings:AddOpt( strCategory, strConVar, strTitle, bDecimals, bString, category, isAvailable )
     self.tbl[strCategory] = self.tbl[strCategory] or {}
-    self.tbl[strCategory][strConVar] = { strCategory, strConVar, strTitle, bDecimals or false, bString or false, category }
+    self.tbl[strCategory][strConVar] = { strCategory, strConVar, strTitle, bDecimals or false, bString or false, category, isAvailable }
 end
 local hg_firstperson_death = CreateClientConVar("hg_firstperson_death", "0", true, false, "Toggle first-person death camera view", 0, 1)
 local hg_font = CreateClientConVar("hg_font", "Bahnschrift", true, false, "change every text font to selected because ui customization is cool")
@@ -116,6 +116,9 @@ hg.settings:AddOpt("View","hg_gun_cam", "Gun camera (WIP Admin only)")
 --hg_hints
 --hg_leancam_mul
   --hg_newfakecam
+hg.settings:AddOpt("Sound", "catatonia_aom_sfx", "Afraid of Monsters SFX [UNFINISHED]", nil, nil, "bool", function()
+    return CatatoniaAoMAudio and CatatoniaAoMAudio.IsInstalled()
+end)
 hg.settings:AddOpt("Sound","hg_dmusic", "Dynamic Music")
 hg.settings:AddOpt("Sound","hg_quietshots", "Enable/Disable Quietshoot Sounds")
 
@@ -193,7 +196,8 @@ function hg.CreateButton(buttonData, convarName, ParentPanel, yPos)
     surface.SetFont('ZCity_setiings_fine')
     local width2, height2 = surface.GetTextSize(buttonData[3])
     
-    convarType = buttonData[6] or hg.GetConVarType(convar)
+    local convarType = buttonData[6] or hg.GetConVarType(convar)
+    local addonRequired = buttonData[7] and not buttonData[7]()
     pppanel.Paint = function(self,w,h)
         surface.SetDrawColor(43, 43, 43,145)
         surface.DrawRect(0, 0, w, h)
@@ -201,7 +205,8 @@ function hg.CreateButton(buttonData, convarName, ParentPanel, yPos)
 		surface.DrawRect(0, h-3, w, 3)
         
         draw.SimpleText(buttonData[3], 'ZCity_setiings_fine', 30, h / 2 -height2/2.5, clr_1, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText(convar:GetHelpText(), 'ZCity_setiings_tiny', 30, h / 2+height2/2, clr_2, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        local helpText = addonRequired and "[Addon Required]" or convar:GetHelpText()
+        draw.SimpleText(helpText, 'ZCity_setiings_tiny', 30, h / 2+height2/2, clr_2, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
     end
 
     if convarType == 'bool' then
@@ -212,10 +217,11 @@ function hg.CreateButton(buttonData, convarName, ParentPanel, yPos)
         toggle:SetPos(pppanel:GetWide() - toggle:GetWide()*1.4 - pppanel:GetWide() / 20, pppanel:GetTall() / 2 - toggle:GetTall() / 2)
         toggle:SetText('')
         
-        local animProgress = convar:GetBool() and 1 or 0
-        local targetProgress = animProgress
-        
+        toggle:SetEnabled(not addonRequired)
+        local animProgress = not addonRequired and convar:GetBool() and 1 or 0
+
         function toggle:Paint(w, h)
+            local targetProgress = not addonRequired and convar:GetBool() and 1 or 0
             if animProgress ~= targetProgress then
                 animProgress = Lerp(FrameTime() * 8, animProgress, targetProgress)
             end
@@ -239,13 +245,9 @@ function hg.CreateButton(buttonData, convarName, ParentPanel, yPos)
         end
         
         function toggle:DoClick()
-            if convar then
-                local newValue = not convar:GetBool()
-                SetConVarValue(convar, newValue)
-
-                surface.PlaySound('glide/headlights_on.wav')
-                targetProgress = newValue and 1 or 0
-            end
+            if addonRequired then return end
+            SetConVarValue(convar, not convar:GetBool())
+            surface.PlaySound('glide/headlights_on.wav')
         end
         
     elseif convarType == 'int' then

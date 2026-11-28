@@ -277,9 +277,12 @@ net.Receive("RoundInfo", function()
 		end
 	end
 
+	local previousState = zb.ROUND_STATE
 	zb.CROUND = rnd
-
 	zb.ROUND_STATE = net.ReadInt(4)
+	if rnd ~= "" and previousState ~= zb.ROUND_STATE and CatatoniaAoMAudio then
+		CatatoniaAoMAudio.PlayRoundCue(zb.ROUND_STATE)
+	end
 	
 	if zb.ROUND_STATE == 0 then
 		zb.fade = 7

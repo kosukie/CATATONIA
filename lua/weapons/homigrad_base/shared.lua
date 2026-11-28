@@ -746,7 +746,16 @@ function SWEP:EmitShoot()
 		end
 	end
 
-	if !self.Supressor and !self.NoWINCHESTERFIRE then
+	local nearDist = (GetViewEntity() == ply or GetViewEntity():GetPos():Distance(self:GetPos()) < 150)
+	local shot
+	if (self.Primary.SoundFP or self.Supressor and self.SupressedSoundFP) and nearDist then
+		shot = (self.Supressor and self.SupressedSoundFP) or self.Primary.SoundFP
+	else
+		shot = self.Supressor and (self.SupressedSound or (self:IsPistolHoldType() and "homigrad/weapons/pistols/sil.wav" or "m4a1/m4a1_suppressed_fp.wav")) or self.Primary.Sound
+	end
+	local aomShot = CatatoniaAoMAudio and CatatoniaAoMAudio.GetGunshot(self, shot)
+
+	if not aomShot and !self.Supressor and !self.NoWINCHESTERFIRE then
 		self:PlaySnd("rifle_win1892/win1892_fire_01.wav", nil, nil, vol * (1 - insideVal / 16), math.Clamp(1 / self.Primary.Force / (self.NumBullet or 1) * 100 * 50,90,150), 55555, true)
 
 		self:PlaySnd("zcitysnd/sound/weapons/firearms/hndg_colt1911/colt_1911_fire1.wav", nil, nil, vol * (insideVal / 16), 150, 51256, true)
@@ -758,8 +767,6 @@ function SWEP:EmitShoot()
 
 		self:PlaySnd("weapons/shoot/shot1.wav", nil, nil, vol * 1, 150, 52256, true)
 	end
-	local nearDist = (GetViewEntity() == ply or GetViewEntity():GetPos():Distance( self:GetPos() ) < 150)
-
 	if GetGlobalBool("hg_shoot_tinnitus", false) and nearDist and !self.Supressor and !hadEarProtection then
 		local result = hook.Run("ZC_DisableShootTinnitus",lply,insideVal)
 		if !result then
@@ -770,12 +777,8 @@ function SWEP:EmitShoot()
 		end
 	end
 
-	if (self.Primary.SoundFP or self.Supressor and self.SupressedSoundFP) and nearDist then
-		self:PlaySnd((self.Supressor and self.SupressedSoundFP) or self.Primary.SoundFP, nil, nil, vol, nil, 55533, not self.Supressor)
-	else
-		self:PlaySnd(self.Supressor and (self.SupressedSound or (self:IsPistolHoldType() and "homigrad/weapons/pistols/sil.wav" or "m4a1/m4a1_suppressed_fp.wav")) or self.Primary.Sound, nil, nil, vol, nil, 55533, not self.Supressor)
-	end
-	if !self.Supressor then
+	self:PlaySnd(aomShot or shot, nil, nil, vol, nil, 55533, not aomShot and not self.Supressor)
+	if not aomShot and !self.Supressor then
 		self:PlaySndDist(self.DistSound, nil, nil, nil, nil, 55511, not self.Supressor)
 	end
 end
