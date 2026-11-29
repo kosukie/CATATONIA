@@ -36,6 +36,8 @@ A hardcore horror fork of Z-City for Garry’s Mod, inspired by *Afraid of Monst
 
 ---
 
+<p align="center"><img src=".github/assets/catatonia_logo.gif" width="520" alt="CATATONIA"></p>
+
 ## Русский
 
 Хардкорный хоррор-форк Z-City в эстетике *Afraid of Monsters*. В CATATONIA есть полноценный сюжетный режим **AoM Coop**, монохромный редизайн интерфейса и переработанные механики выживания, экипировки и лута.
