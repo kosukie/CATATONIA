@@ -1,9 +1,9 @@
 hg.settings = hg.settings or {}
 hg.settings.tbl = hg.settings.tbl or {}
 
-function hg.settings:AddOpt( strCategory, strConVar, strTitle, bDecimals, bString, category, isAvailable )
+function hg.settings:AddOpt( strCategory, strConVar, strTitle, bDecimals, bString, category, isAvailable, choices )
     self.tbl[strCategory] = self.tbl[strCategory] or {}
-    self.tbl[strCategory][strConVar] = { strCategory, strConVar, strTitle, bDecimals or false, bString or false, category, isAvailable }
+    self.tbl[strCategory][strConVar] = { strCategory, strConVar, strTitle, bDecimals or false, bString or false, category, isAvailable, choices }
 end
 local hg_firstperson_death = CreateClientConVar("hg_firstperson_death", "0", true, false, "Toggle first-person death camera view", 0, 1)
 local hg_font = CreateClientConVar("hg_font", "Bahnschrift", true, false, "change every text font to selected because ui customization is cool")
@@ -96,6 +96,9 @@ hg.settings:AddOpt("Blood","hg_blood_sprites", "Blood Sprites (DISABLED FOR EVER
 hg.settings:AddOpt("Blood","hg_old_blood", "Old blood")
 
 hg.settings:AddOpt("UI","hg_font", "Set Custom Font", false, true)
+hg.settings:AddOpt("UI", "catatonia_aom_teammate_names", "AoM Coop teammate names", nil, nil, "choice", nil, {
+    "Show only Steam nick", "Show only Z-City name", "Show both"
+})
 
 hg.settings:AddOpt("Weapons","hg_weaponshotblur_enable", "Shooting Blur")
 hg.settings:AddOpt("Weapons","hg_dynamic_mags", "Dynamic Ammo Inspect")
@@ -250,6 +253,20 @@ function hg.CreateButton(buttonData, convarName, ParentPanel, yPos)
             surface.PlaySound('glide/headlights_on.wav')
         end
         
+    elseif convarType == 'choice' then
+        local choice = vgui.Create('DComboBox', pppanel)
+        local width = math.min(205, pppanel:GetWide() * 0.44)
+        local height = math.floor(pppanel:GetTall() * 0.65)
+        choice:SetSize(width, height)
+        choice:SetPos(pppanel:GetWide() - width - 20, (pppanel:GetTall() - height) / 2)
+        choice:SetSortItems(false)
+        for index, label in ipairs(buttonData[8]) do
+            choice:AddChoice(label, index - 1, convar:GetInt() == index - 1)
+        end
+        function choice:OnSelect(_, _, value)
+            SetConVarValue(convar, value)
+        end
+
     elseif convarType == 'int' then
         local slider = vgui.Create('DNumSlider', pppanel)
         slider:SetSize(280, 30)

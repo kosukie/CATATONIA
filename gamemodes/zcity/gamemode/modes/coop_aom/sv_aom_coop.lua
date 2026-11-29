@@ -39,6 +39,7 @@ function MODE:EquipSurvivor(ply)
     local persistence = hg.CoopPersistence
     local steamID = ply:SteamID()
     ply.AoMSpawnedAt = CurTime()
+    ply:SetNWFloat("CatatoniaAoMSpawnedAt", ply.AoMSpawnedAt)
     self:GetPlySpawn(ply)
     ply:SetPlayerClass("Refugee", {bNoEquipment = true})
     ApplyAppearance(ply, nil, nil, nil, true, true)
