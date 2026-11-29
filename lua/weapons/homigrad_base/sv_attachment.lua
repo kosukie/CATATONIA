@@ -21,12 +21,34 @@ net.Receive("ZB_AttachAdd", function(len, ply)
 end)
 
 function hg.AddAttachment(ply,wep,att)
-	if wep:GetNWFloat("addAttachment", 0) + 1 > CurTime() then return end
-
 	if not IsValid(wep) or not wep.attachments or att == "" then return end
+	if wep:GetNWFloat("addAttachment", 0) + 1 > CurTime() then return end
 	if not IsValid(ply) then return end
 	if not table.HasValue(ply.inventory.Attachments, att) then return end --oops :(
 	if ply.organism.larmamputated or ply.organism.rarmamputated then return end -- зубами
+
+	if att == "aom_flashlight" then
+		if not hg.IsAoMFlashlightMode() or not hg.CanMountAoMFlashlight(wep) then
+			ply:ChatPrint("The AoM Flashlight fits two-handed firearms in AoM Coop.")
+			return
+		end
+		if wep.attachments.aom_light then return end
+
+		wep:AttachAnim()
+		timer.Simple(0.5, function()
+			if not IsValid(ply) or not ply:Alive() or not hg.IsAoMFlashlightMode() or not hg.CanMountAoMFlashlight(wep)
+				or wep:GetOwner() ~= ply or not wep.attachments or wep.attachments.aom_light then return end
+			if not table.HasValue(ply.inventory.Attachments, att) then return end
+			table.RemoveByValue(ply.inventory.Attachments, att)
+
+			wep.attachments.aom_light = {att, {}}
+			wep:SetNetVar("AoMFlashlightOn", false)
+			wep:SyncAtts()
+			ply:SetNetVar("Inventory", ply.inventory)
+			wep:EmitSound(attachsounds[math.random(#attachsounds)], 40)
+		end)
+		return
+	end
 
 	if att and istable(att) then
 		for i,atta in pairs(att) do
@@ -45,6 +67,7 @@ function hg.AddAttachment(ply,wep,att)
 		local restrictAtt = hg.attachments[placement][att].restrictatt
 		
 		for i,att in pairs(wep.attachments) do
+			if i == "aom_light" then continue end
 			if not att or not istable(att) or table.IsEmpty(att) or att[1] == "empty" then continue end
 			if restrictAtt then
 				if hg.attachments[i][att[1]][1] == restrictAtt then
@@ -114,6 +137,13 @@ function hg.AddAttachmentForce(ply,wep,att)
 		return
 	end
 
+	if att == "aom_flashlight" then
+		if not hg.IsAoMFlashlightMode() or not hg.CanMountAoMFlashlight(wep) or wep.attachments.aom_light then return end
+		wep.attachments.aom_light = {att, {}}
+		wep:SyncAtts()
+		return
+	end
+
 	local placement = nil
 
 	for plc, tbl in pairs(hg.attachments) do
@@ -165,6 +195,21 @@ net.Receive("ZB_AttachRemove", function(len, ply)
 	if wep:GetNWFloat("addAttachment", 0) + 1 > CurTime() then return end
 	if not IsValid(ply) then return end
 	if ply.organism.larmamputated or ply.organism.rarmamputated then return end
+	if att == "aom_flashlight" then
+		if not hg.HasAoMFlashlight(wep) then return end
+		wep:AttachAnim()
+		timer.Simple(0.5, function()
+			if not IsValid(ply) or not ply:Alive() or not hg.HasAoMFlashlight(wep) or wep:GetOwner() ~= ply then return end
+
+			wep.attachments.aom_light = nil
+			wep:SetNetVar("AoMFlashlightOn", false)
+			wep:SyncAtts()
+			table.insert(ply.inventory.Attachments, att)
+			ply:SetNetVar("Inventory", ply.inventory)
+			wep:EmitSound(attachsounds[math.random(#attachsounds)], 40)
+		end)
+		return
+	end
 	--[[if table.HasValue(ply.inventory.Attachments, att) then
 		ply:ChatPrint("You already have that attachment.")
 		return

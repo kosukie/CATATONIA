@@ -1,80 +1,86 @@
 <p align="center"><img src=".github/assets/catatonia_logo.gif" width="520" alt="CATATONIA"></p>
 
-<p align="center">
-  <img src="https://img.shields.io/static/v1?label=&amp;message=Open%20Beta&amp;color=252930&amp;style=flat-square" alt="Open Beta">
-  <img src="https://img.shields.io/static/v1?label=&amp;message=Garry%27s%20Mod&amp;color=1c2128&amp;style=flat-square" alt="Garry's Mod">
-  <a href="https://github.com/uzelezz123/Z-City"><img src="https://img.shields.io/static/v1?label=&amp;message=Fork%20of%20Z-City&amp;color=252930&amp;style=flat-square" alt="Fork of Z-City"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/static/v1?label=&amp;message=AGPL-3.0&amp;color=1c2128&amp;style=flat-square" alt="AGPL-3.0"></a>
-</p>
+# Z-City: CATATONIA
 
-<p align="center"><a href="#english">English</a> • <a href="#русский">Русский</a></p>
+**Open Beta · Garry’s Mod**
 
-<a id="english" name="english"></a>
+[English](#english) · [Русский](#русский) · [Showcase](#showcase)
 
-*CATATONIA [Open Beta] is a horror-leaning fork of Z-City for Garry's Mod.*
+## English
 
-## What's New in CATATONIA
+A hardcore horror fork of Z-City for Garry’s Mod, inspired by *Afraid of Monsters*. CATATONIA brings together the full **AoM Coop** campaign mode, a monochrome interface redesign and reworked survival, equipment and loot mechanics.
 
-- **Full HUD and interface redesign** inspired by *Afraid of Monsters: Director's Cut*.
-  - **Pause menu** with the `AoM.ttf` typeface, a white WON-style title glow, and a full-body 3D preview of your current character in their clothes, accessories, and armor.
-  - **Weapon selector** at the top center, with square slots numbered in `AoM_HUD.ttf`, per-slot item counts, and white weapon silhouettes in worn frames.
-  - **Action wheel on `Q`** with worn white outlines.
-  - **Voice chat** with monochrome speaker cards, square avatars, and a worn white frame and a volume bar that follows the speaker's voice.
-  - **Monochrome Derma** for the Settings, Appearance, and Achievements panels.
-- **Melee Sling.** This russet leather strap can be worn alongside the regular `Weapon Sling`. It holds any two-handed melee weapon at your hip when you switch slots and automatically detects compatible weapons from third-party addons.
-- **Body searches.** Switch to empty hands before searching corpses or ragdolls. АНТИ-ХОМИГРАД СИСТЕМА!!!
-- **Add-on loot in Homicide.** The loot pool includes melee weapons from *Cry of Fear & Afraid of Monsters* and a rare **Malorian Arms 3516** spawn from the standalone addon. Loot generation checks which weapons are registered and skips missing addon entries safely, avoiding Lua errors.
+### Afraid of Monsters / WON interface
 
-### Planned
+- **Garry’s Mod main menu and pause menu.** A monochrome logo and gamemode icon, the `AoM.ttf` typeface, translucent panels and thin glowing white WON frames. The pause menu includes a full-body 3D preview of your current character with Appearance customization, clothing, accessories and armor.
+- **HUD, weapon selector and Q menu.** Monochrome health and ammo indicators and a top-center inventory selector with silhouettes, item counts and the `AoM_HUD.ttf` typeface. The monochrome action wheel opens with **Q**. Voice cards show the speaker’s avatar and volume.
+- **Tab scoreboard.** Player and spectator lists, ping, Join / Spectate, mute and voice volume. The admin context menu includes Reset Organism and karma controls when karma is enabled.
+- **VGUI panels.** Attachments, settings, Appearance, achievements, account and voting panels share the same style. Achievement descriptions wrap and the card scrolls when it runs out of room.
+- **Discord and Steam Rich Presence.** Discord displays the active mode and full map name, for example **AoM Coop — aom_hospital**. Steam Presence uses the **Z-City: CATATONIA** name. Both integrations require their respective client modules. [gdiscord](https://github.com/fluffy-servers/gmod-discord-rpc/releases/tag/1.2.1) · [steamrichpresencer](https://github.com/YuRaNnNzZZ/gmcl_steamrichpresencer/releases/tag/2023.07.20)
 
-- A psychopathy and hallucination system triggered by brutal kills.
-- New round-start sounds.
+### AoM Coop
 
-## Credits & License
+- **Director’s Cut campaign.** **AoM CO-OP Content | CATATONIA** includes **54 maps and four endings**. Maps prefixed `aom_` or `aomdc_` select the mode automatically. A full run begins on `aom_hospital`. The campaign supports solo and co-op play.
+- **Appearance and chapter transitions.** Appearance is applied at spawn and equipment carries over between chapters. `trigger_changelevel` waits for all living teammates. A notice in the center of the screen shows when the team is gathering or the map is changing.
+- **VJ Base monsters.** Movement and animations are slower, attack sequences have pauses, and melee damage is capped. Monsters can detect nearby players in direct line of sight, including ragdolled players. Combat injuries still use the `organism` system. Random background symptoms are disabled in AoM Coop.
+- **Campaign loot.** The port’s weapons and ammo are replaced with Z-City gear. Batteries and some medical pickups become bandages, painkillers or medkits. Regular supplies scale with team size. The hospital flashlight and Addiction’s spear remain single story pickups.
+- **Flashlights.** The handheld flashlight casts a brighter, wider beam in AoM Coop. **AoM Flashlight** gives two-handed firearms, including the Remington 870, the same beam. It mounts through the attachment menu without a dedicated rail or an added 3D model and uses the normal flashlight key. One is guaranteed at the Remington cache on `aom_city2`, with rare drops on later maps.
+- **Full-run achievements.** **Facing the Nightmare** unlocks on the first eligible ending. **Shattered Mind** advances by 25% for every unique Director’s Cut ending. The starting roster is recorded by SteamID64 on `aom_hospital`. Eligible runs use the normal chapter exits and keep `sv_cheats` disabled throughout. Direct finale loads and late joins are ineligible.
 
-**Z-City Johns** created the original gamemode. [Original repository · uzelezz123/Z-City](https://github.com/uzelezz123/Z-City)
+### Survival and add-on weapons
 
-CATATONIA is licensed under the **GNU Affero General Public License v3.0**. [License](LICENSE)
+- **Melee Sling.** A separate sling keeps compatible heavy two-handed melee weapons at your hip when you switch slots. It can be worn alongside the regular Weapon Sling.
+- **Searching.** Switch to empty hands before opening another character’s inventory, including a corpse or ragdoll.
+- **Karma.** The server variable `catatonia_karma` defaults to `0`, disabling karma penalties and low-karma effects. Set it to `1` to restore standard Z-City karma behavior.
+- **Optional add-ons.** AoM / Cry of Fear melee weapons and the standalone one-handed **Malorian Arms 3516** are supported as loot. The Malorian is a rare Homicide drop when its add-on is installed. **AoM SFX** is a separate add-on with a sound-settings toggle and replaces sounds for some surfaces.
 
 ---
 
-<a id="русский" name="русский"></a>
+## Русский
 
-<p align="center"><img src=".github/assets/catatonia_logo.gif" width="520" alt="CATATONIA"></p>
+Хардкорный хоррор-форк Z-City в эстетике *Afraid of Monsters*. В CATATONIA есть полноценный сюжетный режим **AoM Coop**, монохромный редизайн интерфейса и переработанные механики выживания, экипировки и лута.
 
-*CATATONIA [Open Beta] — хоррор-форк Z-City для Garry's Mod.*
+## Возможности
 
-## Что нового в CATATONIA
+### Интерфейс в стиле Afraid of Monsters / WON
 
-- **Полный редизайн HUD и интерфейса** в духе *Afraid of Monsters: Director's Cut*.
-  - **Пауз-меню** с белым WON-свечением заголовка, шрифтом `AoM.ttf` и 3D-превью текущего персонажа в полный рост, со всей одеждой, аксессуарами и бронёй.
-  - **Селектор оружия** вверху по центру экрана, с квадратными слотами, цифрами в шрифте `AoM_HUD.ttf`, счётчиками предметов в каждом слоте и белыми силуэтами оружия в потёртых рамках.
-  - **Радиальное меню действий на `Q`** с потёртыми белыми контурами.
-  - **Голосовой чат** с монохромными плашками, квадратными аватарами, потёртой белой рамкой и индикатором громкости.
-  - **Монохромная Derma** для настроек, редактора внешности и достижений.
-- **Melee Sling.** Рыжий кожаный ремень можно носить вместе с обычным `Weapon Sling`. При смене слота он удерживает на бедре любое двуручное холодное оружие и автоматически распознаёт совместимое оружие из сторонних аддонов.
-- **Обыск тел.** Чтобы обыскать труп или рэгдолл, сначала освободи руки. АНТИ-ХОМИГРАД СИСТЕМА!!!
-- **Лут из аддонов в Homicide.** В лутпул добавлено холодное оружие из *Cry of Fear & Afraid of Monsters* и редкий спавн **Malorian Arms 3516** из отдельного аддона. При генерации лута игра проверяет регистрацию оружия и пропускает отсутствующие позиции без Lua-ошибок.
+- **Главное меню Garry’s Mod и пауз-меню.** Чёрно-белый логотип и иконка режима, шрифт `AoM.ttf`, полупрозрачные панели и тонкие белые WON-рамки со свечением. В пауз-меню есть 3D-превью персонажа в полный рост с внешностью из Appearance, одеждой, аксессуарами и бронёй.
+- **HUD, селектор оружия и Q.** Монохромные индикаторы здоровья и патронов, верхний селектор с силуэтами, счётчиками предметов и шрифтом `AoM_HUD.ttf`. Чёрно-белое радиальное меню действий открывается на **Q**. Голосовые плашки показывают аватар и громкость говорящего.
+- **Scoreboard на Tab.** Списки игроков и зрителей, пинг, Join / Spectate, мут и регулировка громкости. Администратору доступны контекстные действия, включая Reset Organism и управление включённой кармой.
+- **Окна VGUI.** Общий стиль для меню обвесов, настроек, внешности, достижений, аккаунта и голосований. Карточки достижений переносят длинный текст и прокручиваются при нехватке места.
+- **Discord и Steam Rich Presence.** Discord показывает активный режим и полное имя карты, например **AoM Coop — aom_hospital**. Steam Presence использует название **Z-City: CATATONIA**. Для интеграций нужны отдельные клиентские модули. [gdiscord](https://github.com/fluffy-servers/gmod-discord-rpc/releases/tag/1.2.1) · [steamrichpresencer](https://github.com/YuRaNnNzZZ/gmcl_steamrichpresencer/releases/tag/2023.07.20)
 
-### В планах
+### AoM Coop
 
-- Система психопатии и галлюцинаций после жестоких убийств.
-- Новые звуки начала раунда.
+- **Кампания Director’s Cut.** В контент-паке **AoM CO-OP Content | CATATONIA** — **54 карты и четыре концовки**. Режим автоматически выбирается на картах `aom_` и `aomdc_`. Полный забег начинается на `aom_hospital`. Можно играть соло и с друзьями.
+- **Внешность и переходы.** При спавне применяется Appearance, а экипировка переносится между главами. `trigger_changelevel` ждёт живых участников команды. Плашка в центре экрана показывает ожидание или смену карты.
+- **Монстры VJ Base.** Движение и анимации замедлены, между сериями атак есть пауза, урон ближнего боя ограничен. Монстры замечают игроков вблизи при прямой видимости, включая лежащих в рэгдолле. Боевые травмы остаются в системе `organism`, а фоновые случайные симптомы отключены для AoM Coop.
+- **Лут кампании.** Оружие и патроны порта подменяются экипировкой Z-City. Батарейки и часть медицинских предметов превращаются в бинты, обезболивающие и аптечки. Обычный лут масштабируется по размеру команды. Сюжетный фонарик и копьё босса Addiction остаются единичными.
+- **Фонарики.** Ручной фонарик в AoM Coop даёт усиленный широкий луч. **AoM Flashlight** переносит тот же профиль на двуручные стволы, включая Remington 870. Его можно поставить через меню обвесов без штатной планки. Он не добавляет 3D-модель на оружие и включается обычной клавишей фонарика. Гарантированная копия лежит на развилке на `aom_city2`, на поздних картах обвес встречается редко.
+- **Достижения за полный забег.** **Facing the Nightmare** открывается за первую зачтённую концовку. **Shattered Mind** даёт по 25% за каждую уникальную концовку Director’s Cut. Состав фиксируется по SteamID64 на старте `aom_hospital`. Для зачёта нужны штатные переходы и выключенный `sv_cheats` на протяжении забега. Прямая загрузка финала и позднее подключение исключают зачёт.
 
-## Авторы и лицензия
+### Выживание и дополнительное оружие
 
-Оригинальный режим создала **Z-City Johns**. [Исходный репозиторий · uzelezz123/Z-City](https://github.com/uzelezz123/Z-City)
-
-CATATONIA распространяется по лицензии **GNU Affero General Public License v3.0**. [Лицензия](LICENSE)
+- **Melee Sling.** Отдельный ремень удерживает совместимое тяжёлое двуручное оружие ближнего боя на бедре при смене слота. Его можно носить вместе с обычным Weapon Sling.
+- **Обыск.** Чтобы открыть чужой инвентарь, в том числе обыскать тело или рэгдолл, переключитесь на пустые руки.
+- **Карма.** Серверная переменная `catatonia_karma` по умолчанию равна `0`. При этом штрафы и эффекты низкой кармы отключены. Значение `1` возвращает стандартное поведение кармы Z-City.
+- **Опциональные аддоны.** Холодное оружие AoM / Cry of Fear и одноручный **Malorian Arms 3516** из отдельного аддона поддерживаются в луте. Malorian редко встречается в Homicide, если оружие установлено. **AoM SFX** подключается отдельно и включается в настройках звука. Он заменяет звуки части поверхностей.
 
 ---
 
-## Showcase / Screenshots
+## Showcase
 
-![Animated CATATONIA pause menu / Анимированное пауз-меню CATATONIA](.github/assets/beta_menu_showcase.gif)
+![Пауз-меню CATATONIA / CATATONIA pause menu](.github/assets/beta_menu_showcase.gif)
 
-![CATATONIA weapon selector / Селектор оружия CATATONIA](.github/assets/weapon_selector_preview.gif)
+![Селектор оружия / Weapon selector](.github/assets/weapon_selector_preview.gif)
 
-![CATATONIA Q action wheel / Радиальное меню действий CATATONIA на Q](.github/assets/radial_menu_preview.gif)
+![Радиальное меню на Q / Q action wheel](.github/assets/radial_menu_preview.gif)
 
-![CATATONIA voice chat / Голосовой чат CATATONIA](.github/assets/voice_chat_preview.gif)
+![Голосовой чат / Voice chat](.github/assets/voice_chat_preview.gif)
+
+## Авторы и лицензия / Credits and license
+
+Оригинальный режим создала команда **Z-City Johns**. Original gamemode by **Z-City Johns**. [Z-City upstream](https://github.com/uzelezz123/Z-City)
+
+Код форка распространяется по **GNU Affero General Public License v3.0**. The fork’s code is licensed under the same terms. [LICENSE](LICENSE)
+

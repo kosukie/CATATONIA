@@ -8,19 +8,23 @@ local SAVE_PATH = "coop_persistence/"
 
 file.CreateDir(SAVE_PATH)
 
-function hg.CoopPersistence.GetSavePath()
+function hg.CoopPersistence.GetSavePath(map)
+    map = map or game.GetMap()
+    if zb.IsAoMMap and zb.IsAoMMap(map) then
+        return SAVE_PATH .. map .. ".json"
+    end
     return SAVE_PATH .. "session_data.json"
 end
 
-function hg.CoopPersistence.SaveAllPlayers()
+function hg.CoopPersistence.SaveAllPlayers(destination)
     local data = {}
     
     for steamid, playerData in pairs(hg.CoopPersistence.PendingSave or {}) do
         data[steamid] = playerData
     end
     
-    if table.Count(data) > 0 then
-        file.Write(hg.CoopPersistence.GetSavePath(), util.TableToJSON(data, true))
+    if destination or table.Count(data) > 0 then
+        file.Write(hg.CoopPersistence.GetSavePath(destination), util.TableToJSON(data, true))
     end
 end
 
@@ -31,6 +35,7 @@ function hg.CoopPersistence.LoadAllPlayers()
     if content then
         local data = util.JSONToTable(content)
         if data then
+            if zb.IsAoMMap and zb.IsAoMMap() then file.Delete(path) end
             hg.CoopPersistence.LoadedData = data
             return data
         end
@@ -269,7 +274,7 @@ hook.Add("ZB_PreRoundStart", "CoopPersistence_ClearOnModeChange", function()
     local nextRound = zb.nextround or "hmcd"
     local nextMode = zb:GetMode(nextRound)
     
-    if nextMode ~= "coop" then
+    if nextMode ~= "coop" and nextMode ~= "aom_coop" then
         hg.CoopPersistence.ClearSavedData()
     end
 end)

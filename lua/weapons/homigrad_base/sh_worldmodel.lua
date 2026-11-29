@@ -885,6 +885,7 @@ hook.Add("PostDrawTranslucentRenderables", "huyCock333", function()
 	for i=1, #hg.weapons do
 		self = hg.weapons[i]
 		if not IsValid(self) then table.remove(hg.weapons,i) continue end
+		if self.aomProjectedLight or self:GetNetVar("AoMFlashlightOn", false) then self:DrawAoMFlashlight() end
 		if IsValid(self:GetOwner()) and self:GetOwner().GetActiveWeapon and self:GetOwner():GetActiveWeapon() ~= self and self.shouldntDrawHolstered then removeFlashlights(self) continue end
 		if not self.attachments then continue end
 		if not self.lasertoggle then removeFlashlights(self) end

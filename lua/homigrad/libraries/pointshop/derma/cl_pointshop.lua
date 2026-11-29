@@ -42,9 +42,6 @@ local PLUGIN = hg.PointShop
 
 local PANEL = {}
 
-local color_blacky = Color(15,15,15,254)
-local color_reddy = Color(155,0,0,100)
-local gradientUp = surface.GetTextureID("vgui/gradient-d")
 local gradient_r = surface.GetTextureID("vgui/gradient-r")
 
 local function createButton(k,ent,size,Pan,mainpan)
@@ -86,10 +83,7 @@ local function createButton(k,ent,size,Pan,mainpan)
         end
 
         function VPan:Paint(w,h)
-            surface.SetDrawColor( ColorAlpha(color_blacky,255) )
-            surface.DrawRect( 0,0,w,h )
-            surface.SetDrawColor( ColorAlpha(color_reddy,225) )
-            surface.DrawOutlinedRect(0,0,w,h,1)
+            hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
         end
 
         but.BuyPan = vgui.Create( "DButton", but )
@@ -117,19 +111,11 @@ local function createButton(k,ent,size,Pan,mainpan)
             end)
         end
         function BPan:Paint(w,h)
-            surface.SetDrawColor( ColorAlpha(color_blacky,255) )
-            surface.DrawRect( 0,0,w,h )
-            surface.SetDrawColor( ColorAlpha(color_reddy,225) )
-            surface.DrawOutlinedRect(0,0,w,h,1)
+            hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
         end
 
     function but:Paint(w,h)
-        surface.SetDrawColor( color_reddy )
-        surface.SetTexture( gradientUp )
-        surface.DrawTexturedRect(0,0,w,h)
-
-        surface.SetDrawColor( color_reddy )
-        surface.DrawOutlinedRect(0,0,w,h,1)
+        hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
        
         if ( !IsValid( self.Entity ) ) then return end
         local x, y = self:LocalToScreen( 0, 0 )
@@ -204,9 +190,7 @@ function PANEL:Init()
         end
 
         function lbl:Paint(w,h)
-            surface.SetDrawColor( color_reddy )
-            surface.DrawRect(0,0,w,h)
-            surface.DrawOutlinedRect(0,0,w,h,2)
+            hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
         end
 
         --self.DmoneyTxt = vgui.Create( "DLabel", UPan )
@@ -239,7 +223,6 @@ function PANEL:Init()
         --money:Dock( FILL )
 --
     function UPan:Paint(w,h)
-        --draw.RoundedBox(0,0,0,w,h,color_blacky)
     end
     -- UP Panel End
 
@@ -352,8 +335,8 @@ function PANEL:Update( data )
 end
 
 function PANEL:Paint(w,h)
-    draw.RoundedBox(0,0,0,w,h,color_blacky)
     hg.DrawBlur(self, 10)
+    hg.VGUI.PaintWONPanel(w, h)
 end
 
 function PANEL:First( ply )

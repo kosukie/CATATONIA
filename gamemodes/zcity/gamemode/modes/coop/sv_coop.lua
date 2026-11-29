@@ -486,6 +486,7 @@ function MODE:CanSpawn()
 end
 
 function MODE:CanLaunch()
+    if zb.IsAoMMap and zb.IsAoMMap() then return false end
 	local triggers = ents.FindByClass( "trigger_changelevel" )
     return #triggers > 0 and IsValid(triggers[1])
 end

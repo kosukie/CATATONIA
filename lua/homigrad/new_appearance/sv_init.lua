@@ -120,7 +120,7 @@ APmodule.ForceApplyAppearance = ForceApplyAppearance
 
 local tWaitResponse = {}
 
-function ApplyAppearance(Client,tAppearance,bRandom,bResponeIsValid,bUseCahsed)
+function ApplyAppearance(Client,tAppearance,bRandom,bResponeIsValid,bUseCahsed,bApplyRefreshed)
     if not IsValid(Client) then return end
     if bRandom or (Client.IsBot and Client:IsBot()) or (Client.IsRagdoll and Client:IsRagdoll()) then
         tAppearance = APmodule.GetRandomAppearance()
@@ -132,6 +132,7 @@ function ApplyAppearance(Client,tAppearance,bRandom,bResponeIsValid,bUseCahsed)
         tAppearance = Client.CachedAppearance or tAppearance
         --Client:ChatPrint(tAppearance.AModel)
         if !APmodule.AppearanceValidater(tAppearance) then tAppearance = APmodule.GetRandomAppearance() end
+        if bApplyRefreshed then Client.ApplyRefreshedAppearanceUntil = CurTime() + 3 end
         net.Start("OnlyGet_Appearance")
         net.Send(Client)
         WearAppearance(Client,tAppearance)
@@ -167,6 +168,12 @@ net.Receive("OnlyGet_Appearance",function(len,client)
     local bRandom = !tAppearance or table.IsEmpty(tAppearance)
     --client:ChatPrint(bRandom)
     client.CachedAppearance = bRandom and APmodule.GetRandomAppearance() or tAppearance
+
+    local deadline = client.ApplyRefreshedAppearanceUntil
+    client.ApplyRefreshedAppearanceUntil = nil
+    if deadline and CurTime() <= deadline and client:Alive() and APmodule.AppearanceValidater(client.CachedAppearance) then
+        WearAppearance(client, client.CachedAppearance)
+    end
 end)
 
 APmodule.ApplyAppearance = ApplyAppearance

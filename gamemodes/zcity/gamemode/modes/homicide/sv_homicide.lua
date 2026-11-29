@@ -710,7 +710,7 @@ function MODE:Intermission()
 	
 	for i, ply in RandomPairs(player.GetAll()) do
 		if ply.isTraitor or ply:Team() == TEAM_SPECTATOR then continue end
-		if math.random(100) > (ply.Karma or 100) then continue end
+		if math.random(100) > zb.GetEffectiveKarma(ply) then continue end
 
 		if traitors_needed > 0 then
 			ply.isTraitor = true
@@ -1513,7 +1513,7 @@ function MODE.SpawnPlayers(spawn_with_subroles)
 
     for i, ply in RandomPairs(player.GetAll()) do
         if ply.isTraitor or ply.isGunner or ply:Team() == TEAM_SPECTATOR then continue end
-        if math.random(100) > (ply.Karma or 100) then continue end
+        if math.random(100) > zb.GetEffectiveKarma(ply) then continue end
 
         ply.isGunner = true
         gunner_found = true
@@ -1551,7 +1551,7 @@ function MODE.SpawnPlayers(spawn_with_subroles)
 
             for _, ply in RandomPairs(player.GetAll()) do
                 if(ply:Team() != TEAM_SPECTATOR)then
-                    if((math.random(100) <= (ply.Karma or 100)) and (math.random(1, 3) == 1 or (!ply.isTraitor and !ply.isGunner)))then
+                    if((math.random(100) <= zb.GetEffectiveKarma(ply)) and (math.random(1, 3) == 1 or (!ply.isTraitor and !ply.isGunner)))then
                         local profession_key, profession = hg.WeightedRandomSelect(professions_possible)
                         professions_possible[profession_key][1] = professions_possible[profession_key][1] / 2
                         ply.Profession = profession

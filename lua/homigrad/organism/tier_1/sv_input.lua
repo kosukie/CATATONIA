@@ -485,6 +485,11 @@ hook.Add("EntityTakeDamage", "homigrad-damage", function(ent, dmgInfo)
 	
 	--if ent:IsNPC() and npcDmg[ent:GetClass()] then hg.NPCDamage(ent,dmgInfo,npcDmg[ent:GetClass()]) return end
 	if ent:IsPlayer() and IsValid(ent.FakeRagdoll) then ent.FakeRagdoll:TakeDamageInfo(dmgInfo) return true end
+
+	if zb and zb.IsAoMMap and zb.IsAoMMap() then
+		local mode = zb.modes.aom_coop
+		if mode and mode.BalanceMonsterDamage then mode:BalanceMonsterDamage(ent, dmgInfo) end
+	end
 	
 	if dmgInfo:IsDamageType(DMG_CRUSH) then
 		return true

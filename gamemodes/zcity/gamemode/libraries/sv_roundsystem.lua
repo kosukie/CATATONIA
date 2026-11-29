@@ -20,11 +20,23 @@ function zb:GetMode(round)
 	end
 end
 
+local function GetCampaignMode()
+	if zb.IsAoMMap and zb.IsAoMMap() and zb.modes.aom_coop then return "aom_coop" end
+	if IsValid(ents.FindByClass("trigger_changelevel")[1]) then return "coop" end
+end
+
 function CurrentRound()
-	if IsValid(ents.FindByClass( "trigger_changelevel" )[1]) then
-		zb.nextround = "coop"
-		zb.CROUND = zb.CROUND or "coop"
-		return zb.modes["coop"]
+	local campaign = GetCampaignMode()
+	if campaign then
+		zb.nextround = campaign
+		if campaign == "aom_coop" then
+			zb.CROUND = campaign
+			zb.CROUND_MAIN = campaign
+			zb.LASTCROUND = campaign
+		else
+			zb.CROUND = zb.CROUND or campaign
+		end
+		return zb.modes[campaign], campaign
 	end
 
 	zb.CROUND = zb.CROUND or "hmcd"
@@ -39,21 +51,18 @@ function CurrentRound()
 end
 
 function NextRound(round)
-	if IsValid(ents.FindByClass( "trigger_changelevel" )[1]) then
-		zb.nextround = "coop"
-	else
-		zb.nextround = round
-	end
+	zb.nextround = GetCampaignMode() or round
 end
 
 function zb:PreRound()
-	if ((((zb.Roundscount or 0) > 15) and !GetConVar("zb_dev"):GetBool()) or ( (player.GetCount() > 1) and zb.ROUND_STATE == 0 and zb.CheckRTVVotes() )) and !(zb.RoundsLeft and zb.CROUND == "cstrike") then
+	local aom = zb.IsAoMMap and zb.IsAoMMap()
+	if not aom and ((((zb.Roundscount or 0) > 15) and !GetConVar("zb_dev"):GetBool()) or ( (player.GetCount() > 1) and zb.ROUND_STATE == 0 and zb.CheckRTVVotes() )) and !(zb.RoundsLeft and zb.CROUND == "cstrike") then
 		zb.StartRTV(20)
 		zb.ROUND_STATE = 0
 		return
 	end
 
-	if zb.ROUND_STATE == 0 and #player_GetAll() > 1 then
+	if zb.ROUND_STATE == 0 and #player_GetAll() >= (aom and 1 or 2) then
 		zb.END_TIME = nil
 
 		zb.START_TIME = zb.START_TIME or CurTime() + (CurrentRound().start_time or 5)
@@ -574,7 +583,7 @@ function zb:RoundStart()
 
 	local mode, round = CurrentRound()
 
-	VFIRE_DISABLED = (mode.name == "coop")
+	VFIRE_DISABLED = (mode.name == "coop" or mode.name == "aom_coop")
 
 	zb.ROUND_BEGIN = CurTime()
 	hg.UpdateRoundTime()

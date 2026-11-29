@@ -42,7 +42,13 @@ module[2] = function(owner, org, timeValue)
 	
 	org.pulse = math.Approach(org.pulse, pulse, heart == 0 and timeValue * 10 or timeValue * 5)
 
-	org.fearadd = math.Clamp(org.fearadd, 0, 3)
+	local allowFear = hg.organism.AllowsBackgroundSymptoms()
+	if allowFear then
+		org.fearadd = math.Clamp(org.fearadd, 0, 3)
+	else
+		org.fear = 0
+		org.fearadd = 0
+	end
 
 	local heartbeat = org.pulse < 70 and 70 + (70 - org.pulse) * 4 or org.pulse
 
@@ -68,12 +74,14 @@ module[2] = function(owner, org, timeValue)
 		org.heartbeat = 0
 	end
 
-	org.fear = math.Approach(org.fear, (org.otrub and 0 or (org.fearadd > 0 and 1 or -1)), org.otrub and timeValue * 0.5 or (org.fearadd > 0 and (org.fear < 0 and timeValue * 5 * org.fearadd or timeValue / 5 * org.fearadd) or (org.fear <= 0 and timeValue / 240 or timeValue / 50)))
-	-- less time to start fearing, more time to become calm again
-	-- if no fear, in 3 minutes become slightly talkative, so would say random phrases to calm themselves in a current situation
-	local gainfear = hg.organism.should_gain_fear(org)
-	org.fearadd = math.Approach(org.fearadd, 0, gainfear and timeValue or timeValue / 4.9) -- 15 seconds to stop fearing something and start to calm down
-	org.fearadd = math.Approach(org.fearadd, 1, gainfear and timeValue / 5 or 0)
+	if allowFear then
+		org.fear = math.Approach(org.fear, (org.otrub and 0 or (org.fearadd > 0 and 1 or -1)), org.otrub and timeValue * 0.5 or (org.fearadd > 0 and (org.fear < 0 and timeValue * 5 * org.fearadd or timeValue / 5 * org.fearadd) or (org.fear <= 0 and timeValue / 240 or timeValue / 50)))
+		-- less time to start fearing, more time to become calm again
+		-- if no fear, in 3 minutes become slightly talkative, so would say random phrases to calm themselves in a current situation
+		local gainfear = hg.organism.should_gain_fear(org)
+		org.fearadd = math.Approach(org.fearadd, 0, gainfear and timeValue or timeValue / 4.9) -- 15 seconds to stop fearing something and start to calm down
+		org.fearadd = math.Approach(org.fearadd, 1, gainfear and timeValue / 5 or 0)
+	end
 	
 	local adrenK = max(1 + org.adrenaline, 1)
 	local adren = org.adrenaline

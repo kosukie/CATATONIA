@@ -20,8 +20,7 @@ local function CreateOptionsMenu()
     function MainFrame:Paint( w, h )
         draw.RoundedBox( 0, 2.5, 2.5, w-5, h-5, Color( 0, 0, 0, 140) )
         BlurBackground(MainFrame)
-        surface.SetDrawColor( 255, 0, 0, 128)
-        surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+        hg.VGUI.DrawWONFrame(0, 0, w, h)
     end
 
     local DScrollPanel = vgui.Create("DScrollPanel", MainFrame)
@@ -30,8 +29,7 @@ local function CreateOptionsMenu()
 	function DScrollPanel:Paint( w, h )
 		BlurBackground(self)
 
-		surface.SetDrawColor( 255, 0, 0, 128)
-        surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+		hg.VGUI.DrawWONFrame(0, 0, w, h)
 	end
 
     local DLabel = vgui.Create( "DLabel", DScrollPanel )

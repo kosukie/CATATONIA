@@ -81,8 +81,7 @@ function zb.RTVMenu()
     function button:Paint(w, h)
         BlurBackground(self)
 
-        surface.SetDrawColor(255, 0, 0, 128)
-        surface.DrawOutlinedRect(0, 0, w, h, 2.5)
+        hg.VGUI.DrawWONFrame(0, 0, w, h)
 
         local x, y = w / 2, h / 2
         local txt = "Exit"

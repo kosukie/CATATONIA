@@ -32,7 +32,8 @@ end
 
 function ENT:PhysicsCollide( data, phys )
 	local ent = data.HitEntity
-	if self.AmmoGived == true then return end
+	if self.AmmoGived == true or not IsValid(ent) then return end
+	if self.AoMAmmoPile and self.AoMAmmoPile == ent.AoMAmmoPile then return end
 	if ent:GetClass() == self:GetClass()
 	and ent.AmmoType == self.AmmoType
 	and data.TheirOldVelocity:LengthSqr() < data.OurOldVelocity:LengthSqr() then

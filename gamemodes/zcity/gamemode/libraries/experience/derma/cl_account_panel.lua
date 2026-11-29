@@ -60,7 +60,6 @@ function PANEL:Udpate(ply)
     end
 end
 
-local gradient_d = Material("vgui/gradient-d")
 
 local blurMat = Material("pp/blurscreen")
 local Dynamic = 0
@@ -69,12 +68,7 @@ BlurBackground = hg.DrawBlur
 
 local function PaintFrame(self,w,h)
 	BlurBackground(self)
-    surface.SetDrawColor(155, 0, 0, 155)
-    surface.SetMaterial(gradient_d)
-    surface.DrawTexturedRect( 0, 0, w, h )
-
-	surface.SetDrawColor( 255, 0, 0, 128)
-    surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+	hg.VGUI.PaintWONPanel(w, h)
 end
 
 function PANEL:Paint( w, h )  

@@ -161,4 +161,8 @@ end
 
 LoadModes()
 
+if SERVER and zb.IsAoMMap and zb.IsAoMMap() and zb.modes.aom_coop then
+	CurrentRound()
+end
+
 print("Z-City modes loaded!")

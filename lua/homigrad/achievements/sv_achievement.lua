@@ -158,6 +158,27 @@ function hg.achievements.AddPlayerAchievement(ply, key, val)
     hg.achievements.SetPlayerAchievement(ply, key, math.Approach(ach.value or ach_info.start_value, ach_info.needed_value, val))
 end
 
+function hg.achievements.RecordAoMEnding(ply, ending)
+    local progress = hg.achievements.GetPlayerAchievement(ply, "aom_shattered_mind")
+    local endings = progress.endings or 0
+    local endingBit = bit.lshift(1, ending - 1)
+    if bit.band(endings, endingBit) ~= 0 then return false end
+
+    if hg.achievements.GetPlayerAchievement(ply, "aom_facing_the_nightmare").value ~= 1 then
+        hg.achievements.SetPlayerAchievement(ply, "aom_facing_the_nightmare", 1)
+    end
+
+    local count = 0
+    endings = bit.bor(endings, endingBit)
+    for id = 0, 3 do
+        if bit.band(endings, bit.lshift(1, id)) ~= 0 then count = count + 1 end
+    end
+    hg.achievements.SetPlayerAchievement(ply, "aom_shattered_mind", count)
+    hg.achievements.GetPlayerAchievement(ply, "aom_shattered_mind").endings = endings
+    hg.achievements.SaveToSQL(ply)
+    return true
+end
+
 util.AddNetworkString("req_ach")
 
 net.Receive("req_ach", function(len, ply)
@@ -180,6 +201,12 @@ end)
     hg.achievements.CreateAchievementType("killemall",1,0,"Kill everyone being a traitor and win the round\nplayers on the server should be more than 9.","Kill Em All", nil, false)
     -- russian roulette
     hg.achievements.CreateAchievementType("deadlygambling",10,0,"Survive 10 games of Russian roulette in one life.","Deadly Gambling", nil, true)
+    hg.achievements.CreateAchievementType("aom_facing_the_nightmare", 1, 0,
+        "Finish any AoM Coop ending in a full run from aom_hospital with cheats disabled.\neasier with friends...",
+        "Facing the Nightmare")
+    hg.achievements.CreateAchievementType("aom_shattered_mind", 4, 0,
+        "Finish all four Director's Cut endings in full AoM Coop runs from aom_hospital with cheats disabled.\neasier with friends...",
+        "Shattered Mind", nil, true)
     -- lobotomized kill
     hg.achievements.CreateAchievementType("lobotomygaming",1,0,"Kill the traitor while having brain damage","Hydrogen bomb vs Lobotomized patient", nil, false)
     -- hot potato

@@ -6,13 +6,11 @@ function StartDiscordPresence(arguments)
 	require("gdiscord")
 
 	local image = "default"
-	local discord_id = "1365734386619646123"
+	local discord_id = "1576372324201009343"
 	local refresh_time = 30
 	local discord_start = discord_start or -1
 
 	function DiscordUpdate()
-		local ply = LocalPlayer()
-
 		local rpc_data = {}
 		local ip = game.GetIPAddress()
 		local showip = ip
@@ -30,14 +28,9 @@ function StartDiscordPresence(arguments)
 		rpc_data["partySize"] = player.GetCount()
 		rpc_data["partyMax"] = game.MaxPlayers()
 
-		local mapname = game.GetMap()
-		local prefix = string.find(mapname, "_")
-		if prefix then
-			mapname = string.sub(mapname, prefix + 1)
-		end
-		local gm = gmod.GetGamemode().Name .. " | " .. string.NiceName(zb ~= nil and zb.GetRoundName or mapname)
-		local text = gm .. " | " .. showip .. " | " .. (ply.exp or 0) .. " XP " .. math.Round(ply.skill or 0, 3) .. " Skill"
-		rpc_data["details"] = text
+		local round = CurrentRound and CurrentRound()
+		local mode = round and round.PrintName or gmod.GetGamemode().Name
+		rpc_data["details"] = mode .. " — " .. game.GetMap()
 		rpc_data["startTimestamp"] = discord_start
 		rpc_data["largeImageKey"] = image
 		rpc_data["largeImageText"] = showip

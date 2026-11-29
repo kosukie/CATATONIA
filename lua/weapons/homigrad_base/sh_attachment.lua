@@ -179,6 +179,7 @@ function SWEP:DrawAttachments()
 	self.modelAtt = self.modelAtt or {}
 	local flagRemovehuy = false
 	for plc,att in pairs(self.attachments) do
+		if plc == "aom_light" then continue end
 		local attdata = hg.attachments[plc][att[1]]
 		
 		local tblhuy = self:HasAttachment(plc) and available[plc] and ((available[plc][att[1]] and istable(available[plc][att[1]]) and available[plc][att[1]][2]) or (istable(available[plc]["removehuy"]) and available[plc]["removehuy"][attdata.mountType] or available[plc]["removehuy"]))
@@ -399,9 +400,15 @@ if SERVER then
 		[3] = 1,
 	}
 
-	hook.Add("PlayerSwitchFlashlight", "flashlightHuy", function(ply)
+	hook.Add("PlayerSwitchFlashlight", "flashlightHuy", function(ply, enabled)
 		local wep = ply:GetActiveWeapon()
 		if not IsValid(wep) or not wep.attachments then return end
+		if hg.HasAoMFlashlight(wep) then
+			local on = enabled and not wep:GetNetVar("AoMFlashlightOn", false) or false
+			wep:SetNetVar("AoMFlashlightOn", on)
+			ply:EmitSound("items/flashlight1.wav", 65, on and 130 or 110)
+			return false
+		end
 		if not wep:HasAttachment("underbarrel") then return false end
 		wep.lasertoggle = flashlightThingies[wep.lasertoggle or 0]
 		ply:EmitSound("weapons/ump45/ump45_fireselect.wav", 65)
@@ -433,6 +440,36 @@ if CLIENT then
 	local mat3 = Material("effects/flashlight/soft")
 	local mat4 = Material("sprites/light_ignorez", "alphatest")
 	local colorTransparent = Color(0,0,0,0)
+
+	local function RemoveAoMFlashlight(wep)
+		if IsValid(wep.aomProjectedLight) then wep.aomProjectedLight:Remove() end
+		wep.aomProjectedLight = nil
+	end
+
+	function SWEP:DrawAoMFlashlight()
+		local owner = self:GetOwner()
+		if not self:GetNetVar("AoMFlashlightOn", false) or self.shouldTransmit == false or not hg.HasAoMFlashlight(self)
+			or not IsValid(owner) or not owner:IsPlayer() or not owner:Alive() or owner:GetActiveWeapon() ~= self
+			or not IsValid(self:GetWM()) then
+			RemoveAoMFlashlight(self)
+			return
+		end
+
+		local muzzle = self:GetMuzzleAtt(self:GetWM(), true)
+		if not IsValid(self.aomProjectedLight) then
+			self.aomProjectedLight = ProjectedTexture()
+			if not IsValid(self.aomProjectedLight) then return end
+			self:CallOnRemove("AoMFlashlight", RemoveAoMFlashlight)
+			self.aomProjectedLight:SetTexture(mat3:GetTexture("$basetexture"))
+			hg.ApplyAoMFlashlightBeam(self.aomProjectedLight)
+		end
+
+		local light = self.aomProjectedLight
+		light:SetPos(muzzle.Pos + muzzle.Ang:Forward() * 4)
+		light:SetAngles(muzzle.Ang)
+		light:Update()
+	end
+
 	function SWEP:DrawLaser()
 		if not self.shouldTransmit then return end
 		local laser = self.attachments.underbarrel
@@ -475,7 +512,8 @@ if CLIENT then
 			end
 		--]]
 
-		if (self.lasertoggle == 2 or self.lasertoggle == 3) and attachmentData.supportFlashlight and (not attachmentData.nvgFlashlight or (lply.NVGEnabled)) then
+		if (self.lasertoggle == 2 or self.lasertoggle == 3) and attachmentData.supportFlashlight
+			and not hg.HasAoMFlashlight(self) and (not attachmentData.nvgFlashlight or (lply.NVGEnabled)) then
 			self.flashlight = self.flashlight or ProjectedTexture()
 			local tr = util.TraceLine({
 				start = pos + ang:Forward() * 10,
@@ -730,7 +768,6 @@ if CLIENT then
 		end
 	end)
 
-	local mat = Material("homigrad/vgui/gradient_left.png")
 	local clr_blackalpha = Color(0, 0, 0, 100)
 
 	CreateMenu = function()
@@ -781,7 +818,9 @@ if CLIENT then
 
 		function sbar.btnGrip:Paint(w, h)
 			self.lerpcolor = Lerp(FrameTime() * 10, self.lerpcolor or 0.2,(self:IsHovered() and 1 or 0.2))
-			draw.RoundedBox(0, 0, 0, w, h, Color(100 * self.lerpcolor, 10, 10))
+			local shade = 100 * self.lerpcolor
+			surface.SetDrawColor(shade, shade, shade, 220)
+			surface.DrawRect(0, 0, w, h)
 		end
 
 		scroll.Think = function()
@@ -815,8 +854,7 @@ if CLIENT then
 				but2:Dock( RIGHT )
 
 				but2.Paint = function(self, w, h)
-					surface.SetDrawColor(50, 0, 0, 125)
-					surface.DrawRect(0, 0, w, h)
+					hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
 				end
 
 				but2.DoClick = function()
@@ -824,10 +862,7 @@ if CLIENT then
 				end
 
 				but.Paint = function(self, w, h)
-					surface.SetMaterial(mat)
-					local typea = string.byte(v[1], 1, 1) - 100
-					surface.SetDrawColor(v[2] and 50 or 100, v[2] and 0 or typea * 9, 0, 255)
-					surface.DrawTexturedRect(0, 0, w, h)
+					hg.VGUI.PaintWONPanel(w, h, v[2] or self:IsHovered(), true)
 				end
 	
 				local img = vgui.Create("DImage", but)

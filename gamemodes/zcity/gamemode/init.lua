@@ -378,6 +378,7 @@ hg.addbot = hg.addbot or false
 
 function GM:PlayerInitialSpawn(ply)
 	ply.initialspawn = true
+	if zb.IsAoMMap and zb.IsAoMMap() then return end
 
 	if #player.GetAll() == 1 then
 		RunConsoleCommand("bot")
@@ -492,6 +493,11 @@ hook.Add("PostCleanupMap","changelevel_generate",function()
 end)
 
 function GM:EntityKeyValue( ent, key, value )
+
+	local aom = zb.IsAoMMap and zb.IsAoMMap() and zb.modes.aom_coop
+	if aom and ent:GetClass() == "trigger_changelevel" then
+		return aom:ChangeLevelKeyValue(ent, key, value)
+	end
 
 	if ( ( ent:GetClass() == "trigger_changelevel" ) && ( key == "map" ) ) then
 		ent.map = value

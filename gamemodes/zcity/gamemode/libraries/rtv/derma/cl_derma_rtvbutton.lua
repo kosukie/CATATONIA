@@ -37,17 +37,9 @@ function PANEL:Paint(w, h)
     surface.SetDrawColor(0, 0, 0, 50)
     surface.DrawRect(0, 0, w, h)
 
-    if self.disabled then
-        surface.SetDrawColor(255, 255, 255, 50)
-    else
-        surface.SetDrawColor(239, 47, 47)
-    end
+    self.lerp = Lerp(FrameTime() * 5, self.lerp, w * (self.Votes / math.max(1, player.GetCount())))
 
-    surface.DrawOutlinedRect(0, 0, w, h, ScreenScale(0.5))
-
-    self.lerp = Lerp( FrameTime() * 5, self.lerp, w * (self.Votes / player.GetCount()) )
-
-    surface.SetDrawColor(169, 0, 0, 100)
+    surface.SetDrawColor(255, 255, 255, 55)
     surface.DrawRect( 0, 0, self.lerp, h )
 
     if self.Win and self.BipCD < CurTime() then
@@ -64,8 +56,9 @@ function PANEL:Paint(w, h)
         })
     end
 
-    surface.SetDrawColor(239, 47, 47, self.alpha)
+    surface.SetDrawColor(255, 255, 255, self.alpha * 0.45)
     surface.DrawRect(0, 0, w, h)
+    hg.VGUI.DrawWONFrame(0, 0, w, h, self.selected and 210 or 120)
 
 end
 

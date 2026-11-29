@@ -3,7 +3,7 @@
 ----
 local PANEL = {}
 local background = hg.VGUI.BackgroundColor
-local border = hg.VGUI.SecondaryColor
+local border = Color(255, 255, 255, 180)
 
 function PANEL:Init()
     self.Itensens = {}
@@ -24,12 +24,17 @@ function PANEL:Init()
 end
 
 function PANEL:Paint(w,h)
-    draw.RoundedBox(0,0,0,w,h,self.ColorBG)
     hg.DrawBlur(self, self.BlurStrengh)
+    surface.SetDrawColor(self.ColorBG)
+    surface.DrawRect(0, 0, w, h)
 
     if self.DrawBorder then
-        surface.SetDrawColor(self.ColorBR)
-        surface.DrawOutlinedRect(0,0,w,h,1.5)
+        if self.ColorBR.r == self.ColorBR.g and self.ColorBR.g == self.ColorBR.b then
+            hg.VGUI.DrawWONFrame(0, 0, w, h, self.ColorBR.a)
+        else
+            surface.SetDrawColor(self.ColorBR)
+            surface.DrawOutlinedRect(0, 0, w, h)
+        end
     end
 end
 

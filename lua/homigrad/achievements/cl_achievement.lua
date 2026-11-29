@@ -65,14 +65,12 @@ local function createButton(frame, ach, text, func)
     return button
 end
 
-local function createButton_2(frame, ach, text, func, y)
+local function createButton_2(frame, ach, selectAchievement, y)
     local button = vgui.Create("DButton", frame)
 
     ach.img = isstring(ach.img) and Material(ach.img) or ach.img
     
-    local localach = hg.achievements.GetLocalAchievements()
-    local desc = markup.Parse("<font=HomigradFontMedium>"..ach.description.."<font>", 500 )
-    
+    local localach = hg.achievements.GetLocalAchievements() or {}
     function button:Paint(w,h)
         PaintButton(self,w,h)
         local view = render.GetViewSetup(true)
@@ -105,8 +103,7 @@ local function createButton_2(frame, ach, text, func, y)
 
     button:SetPos(0,y)
     button.DoClick = function(self) 
-        curent_panel_ach = ach
-        func(self)
+        selectAchievement(ach)
 		for i = 1, 3 do
 			surface.PlaySound("shitty/tap_depress.wav")
 		end
@@ -185,26 +182,6 @@ function hg.DrawAchievmentsMenu(ParentPanel)
         draw.RoundedBox(0, 0, 0, w, h, Color(shade, shade, shade))
     end
 
-    function frame:UpdateValues()
-        local scroll = self.scroll
-        scroll:Clear()
-        
-        local y = 0
-        for i,ach in pairs(hg.achievements.achievements_data.created_achevements) do
-            local bbb = createButton_2(scroll, ach, ach.name, function() end,y)
-            y = bbb:GetTall() + y + 3
-            scroll:AddItem(bbb)
-            curent_panel_ach = ach
-        end
-
-    end
-    local y = 0
-    for i,ach in pairs(hg.achievements.achievements_data.created_achevements) do
-        local bbb = createButton_2(scroll, ach, ach.name, function() end,y)
-        y = bbb:GetTall() + y + 3
-        scroll:AddItem(bbb)
-        curent_panel_ach = ach
-    end
     local frame2 = vgui.Create('DPanel', ParentPanel)
     frame2:SetSize(ParentPanel:GetWide()/2, ScreenScale(22)*8.25+ScreenScale(2.5))
     frame2:Center()
@@ -213,45 +190,63 @@ function hg.DrawAchievmentsMenu(ParentPanel)
         surface.SetDrawColor(65, 65, 65,108)
         surface.SetMaterial(gradient_d)
         surface.DrawTexturedRect(0,0,w,h)
-        surface.SetDrawColor(38, 38, 38,255)
-        surface.DrawRect(0,h-h/6,w,h/6)
         surface.SetDrawColor(22, 22, 22)
         surface.DrawRect(0,h-3,w,3)
-        
-        if curent_panel_ach then
-            self.HoverLerp = LerpFT(0.2,self.HoverLerp or 0,1)
-            
-            surface.SetDrawColor(255,255,255,255)
-            surface.SetMaterial(curent_panel_ach.img)
-            surface.DrawTexturedRect(w/2-w/10,h/2-w/5,w/5,w/5)
-            
-            surface.SetFont("ZCity_Small")
-            local name = curent_panel_ach.name
-            local res = ""
-            for i=1,#name do
-                res=res..(i<=math.ceil(#name*self.HoverLerp)and name:sub(i,i)or "")
-            end
-            local wt,ht=surface.GetTextSize(res)
-            surface.SetTextColor(255,255,255)
-            surface.SetTextPos(w/2-wt/2,h-h/6)
-            surface.DrawText(res)
-            
-            surface.SetFont("ZCity_Tiny")
-            local desc = curent_panel_ach.description
-            local res2 = ""
-            for i=1,#desc do
-                res2=res2..(i<=math.ceil(#desc*self.HoverLerp)and desc:sub(i,i)or "")
-            end
-            local lines=string.Explode("\n",res2:gsub("\\n","\n"))
-            surface.SetTextColor(170,170,170)
-            local lnh=ht/2
-            for i,line in ipairs(lines) do
-                local wt,ht=surface.GetTextSize(line)
-                surface.SetTextPos(w/2-wt/2,h-h/12+(i-1)*lnh)
-                surface.DrawText(line)
-            end
-        end
     end
+
+    local details = vgui.Create("DScrollPanel", frame2)
+    details:Dock(FILL)
+    local inset = math.max(12, ScreenScale(6))
+    details:GetCanvas():DockPadding(inset, inset, inset, inset)
+
+    local icon = details:Add("DPanel")
+    icon:Dock(TOP)
+    icon:SetTall(math.floor(frame2:GetTall() * 0.55))
+    function icon:Paint(w, h)
+        if not curent_panel_ach then return end
+        local size = math.min(w * 0.45, h * 0.72)
+        surface.SetDrawColor(color_white)
+        surface.SetMaterial(curent_panel_ach.img)
+        surface.DrawTexturedRect((w - size) / 2, (h - size) / 2, size, size)
+    end
+
+    local function AddDetailsLabel(font, color)
+        local label = details:Add("DLabel")
+        label:Dock(TOP)
+        label:SetFont(font)
+        label:SetTextColor(color)
+        label:SetText("")
+        label:SetWrap(true)
+        label:SetAutoStretchVertical(true)
+        return label
+    end
+
+    local title = AddDetailsLabel("ZCity_Small", color_white)
+    title:DockMargin(0, 0, 0, math.max(4, ScreenScale(2)))
+    local description = AddDetailsLabel("ZCity_Tiny", Color(185, 185, 185))
+
+    local function SelectAchievement(ach)
+        curent_panel_ach = ach
+        title:SetText(ach and ach.name or "")
+        description:SetText(ach and ach.description:gsub("\\n", "\n") or "")
+        details:GetVBar():SetScroll(0)
+    end
+
+    function frame:UpdateValues()
+        local achievements = hg.achievements.achievements_data.created_achevements
+        local selected = curent_panel_ach and achievements[curent_panel_ach.key]
+        scroll:Clear()
+
+        local y = 0
+        for _, ach in pairs(achievements) do
+            local button = createButton_2(scroll, ach, SelectAchievement, y)
+            y = y + button:GetTall() + 3
+            scroll:AddItem(button)
+            selected = selected or ach
+        end
+        SelectAchievement(selected)
+    end
+    frame:UpdateValues()
 end
 
 local time_wait = 0

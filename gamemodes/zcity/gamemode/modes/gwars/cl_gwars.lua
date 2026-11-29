@@ -156,12 +156,9 @@ net.Receive("gwars_roundend", function()
 end)
 
 local colGray = Color(85, 85, 85, 255)
-local colRed = Color(130, 10, 10)
-local colRedUp = Color(160, 30, 30)
 local colBlue = Color(10, 10, 160)
 local colBlueUp = Color(40, 40, 160)
 local col = Color(255, 255, 255, 255)
-local colSpect1 = Color(75, 75, 75, 255)
 local colSpect2 = Color(255, 255, 255)
 local colorBG = Color(55, 55, 55, 255)
 local colorBGBlacky = Color(40, 40, 40, 255)
@@ -219,8 +216,7 @@ CreateEndMenu = function()
 		local lengthX, lengthY = surface.GetTextSize("Players:")
 		surface.SetTextPos(w / 2 - lengthX / 2, 20)
 		surface.DrawText("Players:")
-		surface.SetDrawColor(255, 0, 0, 128)
-		surface.DrawOutlinedRect(0, 0, w, h, 2.5)
+		hg.VGUI.DrawWONFrame(0, 0, w, h)
 	end
 
 	-- PLAYERS
@@ -229,8 +225,7 @@ CreateEndMenu = function()
 	DScrollPanel:SetSize(sizeX - 20, sizeY - 90)
 	function DScrollPanel:Paint(w, h)
 		BlurBackground(self)
-		surface.SetDrawColor(255, 0, 0, 128)
-		surface.DrawOutlinedRect(0, 0, w, h, 2.5)
+		hg.VGUI.DrawWONFrame(0, 0, w, h)
 	end
 
 	for i, ply in player.Iterator() do
@@ -241,12 +236,7 @@ CreateEndMenu = function()
 		but:DockMargin(8, 6, 8, -1)
 		but:SetText("")
 		but.Paint = function(self, w, h)
-			local col1 = (ply:Alive() and colRed) or colGray
-			local col2 = (ply:Alive() and colRedUp) or colSpect1
-			surface.SetDrawColor(col1.r, col1.g, col1.b, col1.a)
-			surface.DrawRect(0, 0, w, h)
-			surface.SetDrawColor(col2.r, col2.g, col2.b, col2.a)
-			surface.DrawRect(0, h / 2, w, h / 2)
+			hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
 			local col = ply:GetPlayerColor():ToColor()
 			surface.SetFont("ZB_InterfaceMediumLarge")
 			local lengthX, lengthY = surface.GetTextSize(ply:GetPlayerName() or "He quited...")

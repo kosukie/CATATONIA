@@ -8,17 +8,16 @@ if CLIENT then
     local queueManagerInstance = nil
 
     --;; The worst part of the job is taking the shit you wrote and making it readable
-    local COL_BG        = Color(28, 28, 28, 240)
-    local COL_BORDER    = Color(75, 75, 75, 255)
     local COL_CAT       = Color(60, 60, 60, 255)
     local COL_CATBAR    = Color(42, 42, 42, 255)
     local COL_ROW       = Color(43, 43, 43, 235)
     local COL_ROW_HOV   = Color(56, 56, 56, 240)
     local COL_ROWBAR    = Color(47, 47, 47, 235)
-    local COL_ACCENT    = Color(160, 45, 45, 255)
-    local COL_ACCENT_H  = Color(190, 60, 60, 255)
-    local COL_GREEN     = Color(80, 125, 65, 255)
+    local COL_ACCENT    = Color(34, 34, 34, 220)
+    local COL_ACCENT_H  = Color(62, 62, 62, 240)
+    local COL_GREEN     = Color(48, 48, 48, 220)
     local COL_GREEN_H   = Color(100, 150, 85, 255)
+    local COL_ACTION_H  = Color(77, 77, 77, 240)
     local COL_ORANGE    = Color(220, 150, 45, 255)
     local COL_TEXT      = Color(235, 235, 235, 235)
     local COL_TEXT_DIM  = Color(140, 140, 140, 220)
@@ -70,21 +69,8 @@ if CLIENT then
     end
 
     local function DrawFrameBG(self, w, h)
-            if hg and hg.DrawBlur then hg.DrawBlur(self, 4) end
-            surface.SetDrawColor(COL_BG)
-            surface.DrawRect(0, 0, w, h)
-            surface.SetDrawColor(120, 120, 130, 12)
-            local sp = 64
-            local ox = (CurTime() * 18) % sp
-            for x = 0, math.ceil(w / sp) do
-                surface.DrawRect(x * sp - ox, 0, 1, h)
-            end
-            local oy = (CurTime() * 18) % sp
-            for y = 0, math.ceil(h / sp) do
-                surface.DrawRect(0, y * sp - oy + sp, w, 1)
-            end
-            surface.SetDrawColor(COL_BORDER)
-            surface.DrawOutlinedRect(0, 0, w, h, 1)
+        hg.DrawBlur(self, 4)
+        hg.VGUI.PaintWONPanel(w, h)
     end
 
     local function ZcityBUTT(btn, base, hover, txtColor)
@@ -95,10 +81,10 @@ if CLIENT then
         btn:SetTextColor(txtColor)
         btn.OnCursorEntered = function() surface.PlaySound(SND_HOVER) end
         btn.Paint = function(self, w, h)
-            local c = self:IsHovered() and hover or base
+            local hovered = self:IsHovered()
+            local c = hovered and hover or base
             draw.RoundedBox(0, 0, 0, w, h, c)
-            surface.SetDrawColor(0, 0, 0, 55)
-            surface.DrawRect(0, h - 3, w, 3)
+            hg.VGUI.DrawWONFrame(0, 0, w, h, hovered and 170 or 85)
         end
     end
 
@@ -110,11 +96,8 @@ if CLIENT then
         toggle.Paint = function(self, w, h)
                 local target = getState() and 1 or 0
                 animProgress = Lerp(FrameTime() * 10, animProgress, target)
-                local bgColor = Color(
-                    Lerp(animProgress, 180, 80),
-                    Lerp(animProgress, 30, 120),
-                    Lerp(animProgress, 30, 50)
-                )
+                local shade = Lerp(animProgress, 95, 220)
+                local bgColor = Color(shade, shade, shade)
             draw.RoundedBox(0, 0, 0, w, h, COL_TOGGLE_BG)
             draw.RoundedBox(0, 2, 2, w - 4, h - 4, Color(0, 0, 0, 30))
             local slsize = h - 12
@@ -235,7 +218,7 @@ if CLIENT then
         addBtn:Dock(RIGHT)
         addBtn:DockMargin(8, 12, 0, 12)
         addBtn:SetText("+ Queue")
-        ZcityBUTT(addBtn, COL_GREEN, COL_GREEN_H)
+        ZcityBUTT(addBtn, COL_GREEN, COL_ACTION_H)
         addBtn.DoClick = function()
             table.insert(zb.RoundList, mode.key)
             surface.PlaySound(SND_CLICK)
@@ -309,7 +292,7 @@ if CLIENT then
         btnBar.Paint = nil
         local applyBtn = vgui.Create("DButton", btnBar)
         applyBtn:SetText("Apply Queue")
-        ZcityBUTT(applyBtn, COL_GREEN, COL_GREEN_H)
+        ZcityBUTT(applyBtn, COL_GREEN, COL_ACTION_H)
         applyBtn.DoClick = function()
             net.Start("ZB_UpdateRoundList")
                 net.WriteTable(table.Copy(zb.RoundList))

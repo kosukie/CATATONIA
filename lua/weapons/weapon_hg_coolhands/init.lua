@@ -241,8 +241,8 @@ function SWEP:ApplyForce()
 			end
 		end
 
-		if self.CarryEnt:GetClass() == "ent_hg_cyanide_canister" then
-			ply.Guilt = math.max(ply.Guilt, 5)
+		if self.CarryEnt:GetClass() == "ent_hg_cyanide_canister" and zb and zb.IsKarmaEnabled and zb.IsKarmaEnabled() then
+			ply.Guilt = math.max(ply.Guilt or 0, 5)
 		end
 
 		if self.CarryEnt:GetClass() == "prop_ragdoll" then

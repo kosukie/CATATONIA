@@ -1249,6 +1249,12 @@ end)
 
 hook.Add( "OnEntityCreated", "ReplaceEnt", function( ent )
 	hook.Run("ZB_OnEntCreated",ent)
+	local aom = zb and zb.IsAoMMap and zb.IsAoMMap() and zb.modes and zb.modes.aom_coop
+	if aom then
+		local class = string.lower(ent:GetClass())
+		if aom.NativeMapLoot and aom.NativeMapLoot[class] then return end
+		if aom.MapLoot[class] then return end
+	end
 	if OverrideWeaponSpawn then return end
 	
 	timer.Simple(fuckingwait > CurTime() and 5 or 0,function()
@@ -1727,7 +1733,7 @@ hook.Add("Org Think", "BodyTemperature", function(owner, org, timeValue) -- пе
 	end
 
 	-- При жаре
-	if owner:Alive() and org.temperature > 40 then
+	if hg.organism.AllowsBackgroundSymptoms() and owner:Alive() and org.temperature > 40 then
 		org.VomitCD = org.VomitCD or CurTime() + math.random(35, 75)
 		
 		if org.VomitCD < CurTime() then

@@ -3367,7 +3367,6 @@ if CLIENT then
 	local red = Color(75,25,25)
 	local panclr = Color( 0, 0, 0, 140)
 
-	local gradient_u = Material("vgui/gradient-u")
 	local gradient_d = Material("vgui/gradient-d")
 	BlurBackground = hg.DrawBlur
 
@@ -3380,9 +3379,7 @@ if CLIENT then
 
 	local function PaintButton(self,w,h)
 		BlurBackground(self)
-		surface.SetDrawColor(155, 0, 0, 155)
-		surface.SetMaterial(gradient_u)
-		surface.DrawTexturedRect( 0, 0, w, h )
+		hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
 	end
 
     function AmmoMenu(ply)

@@ -205,9 +205,10 @@ function hg.GenerateLoot(ply,ent,func)
 	end
 
 	local traitor_opened = IsValid(ply) and ply.isTraitor
-	local low_karma_player = IsValid(ply) and (ply.Karma < 70)
-	local very_low_karma_player = IsValid(ply) and (ply.Karma < 30)
-	local high_karma_player = IsValid(ply) and (ply.Karma >= zb.MaxKarma)
+	local karma = IsValid(ply) and zb.GetEffectiveKarma(ply)
+	local low_karma_player = karma and karma < 70
+	local very_low_karma_player = karma and karma < 30
+	local high_karma_player = karma and karma >= zb.MaxKarma
 	local on_ground = not IsValid(ply)
 
 	local time = CurTime() - (zb.ROUND_START or CurTime())

@@ -2,8 +2,31 @@
 hg.VGUI = hg.VGUI or {}
 hg.VGUI.MainColor = Color(155, 155, 155)
 hg.VGUI.SecondaryColor = Color(110, 110, 110,240)
-hg.VGUI.BackgroundColor = Color(24, 24, 24,220)
+hg.VGUI.BackgroundColor = Color(7, 7, 7, 225)
 hg.VGUI.MainSkin = "ZCity"
+
+function hg.VGUI.DrawWONFrame(x, y, width, height, alpha, distressed)
+	if width < 5 or height < 5 then return end
+	alpha = alpha or 155
+	surface.SetDrawColor(255, 255, 255, alpha * 0.25)
+	surface.DrawOutlinedRect(x + 1, y + 1, width - 2, height - 2)
+	surface.SetDrawColor(255, 255, 255, alpha * 0.12)
+	surface.DrawOutlinedRect(x + 2, y + 2, width - 4, height - 4)
+	surface.SetDrawColor(255, 255, 255, alpha)
+	surface.DrawOutlinedRect(x, y, width, height)
+
+	local selector = hg.WeaponSelector
+	if distressed and selector and selector.DrawGrungeFrame and width > 12 and height > 12 then
+		selector.DrawGrungeFrame(x + 3, y + 3, width - 6, height - 6, 1, alpha * 0.42)
+	end
+end
+
+function hg.VGUI.PaintWONPanel(width, height, highlighted, distressed)
+	local shade = highlighted and 32 or 8
+	surface.SetDrawColor(shade, shade, shade, 220)
+	surface.DrawRect(0, 0, width, height)
+	hg.VGUI.DrawWONFrame(0, 0, width, height, highlighted and 210 or 120, distressed)
+end
 
 function hg.GetMainSkin()
 	return hg.VGUI.MainSkin
@@ -141,7 +164,7 @@ SKIN.Colours.SegmentedProgress.Text = color_white
 
 SKIN.Colours.Area = {}
 
-SKIN.Colours.Window.TitleActive = Color(0, 0, 0)
+SKIN.Colours.Window.TitleActive = color_white
 SKIN.Colours.Window.TitleInactive = color_white
 
 SKIN.Colours.Button.Normal = color_white
@@ -200,20 +223,17 @@ function SKIN:PaintFrame(panel)
 		hg.DrawBlur(panel, 10)
 	end
 
-	surface.SetDrawColor(30, 30, 30, 150)
-	surface.DrawRect(0, 0, panel:GetWide(), panel:GetTall())
+	hg.VGUI.PaintWONPanel(panel:GetWide(), panel:GetTall())
 
 	if (panel:GetTitle() != "" or panel.btnClose:IsVisible()) then
-		surface.SetDrawColor(hg.VGUI.MainColor)
-		surface.DrawRect(0, 0, panel:GetWide(), 24)
+		surface.SetDrawColor(255, 255, 255, 55)
+		surface.DrawRect(1, 24, panel:GetWide() - 2, 1)
 
 		if (panel.bHighlighted) then
 			self:DrawImportantBackground(0, 0, panel:GetWide(), 24, ColorAlpha(color_white, 22))
 		end
 	end
 
-	surface.SetDrawColor(hg.VGUI.MainColor)
-	surface.DrawOutlinedRect(0, 0, panel:GetWide(), panel:GetTall())
 end
 
 function SKIN:PaintBaseFrame(panel, width, height)
@@ -221,11 +241,7 @@ function SKIN:PaintBaseFrame(panel, width, height)
 		hg.DrawBlur(panel, 10)
 	end
 
-	surface.SetDrawColor(30, 30, 30, 150)
-	surface.DrawRect(0, 0, width, height)
-
-	surface.SetDrawColor(hg.VGUI.MainColor)
-	surface.DrawOutlinedRect(0, 0, width, height)
+	hg.VGUI.PaintWONPanel(width, height)
 end
 
 function SKIN:DrawImportantBackground(x, y, width, height, color)
@@ -256,8 +272,7 @@ function SKIN:PaintPanel(panel)
 			panel:PostPaintPanel(width, height)
 		end
 		
-		surface.SetDrawColor(self.Colours.Outline)
-		surface.DrawOutlinedRect(0, 0, width, height, 1)
+		hg.VGUI.DrawWONFrame(0, 0, width, height, 92)
 	end
 end
 
@@ -314,32 +329,14 @@ function SKIN:PaintCategoryPanel(panel, text, color)
 end
 
 function SKIN:PaintButton(panel)
-	if (panel.m_bBackground) then
-		local w, h = panel:GetWide(), panel:GetTall()
-		local alpha = 50
-
-		if (panel:GetDisabled()) then
-			alpha = 10
-		elseif (panel.Depressed) then
-			alpha = 180
-		elseif (panel.Hovered) then
-			alpha = 75
-		end
-
-		if (panel:GetParent() and panel:GetParent():GetName() == "DListView_Column") then
-			surface.SetDrawColor(color_white)
-			surface.DrawRect(0, 0, w, h)
-		end
-
-		surface.SetDrawColor(30, 30, 30, alpha)
-		surface.DrawRect(0, 0, w, h)
-
-		surface.SetDrawColor(0, 0, 0, 180)
-		surface.DrawOutlinedRect(0, 0, w, h)
-
-		surface.SetDrawColor(180, 180, 180, 2)
-		surface.DrawOutlinedRect(1, 1, w - 2, h - 2)
+	if not panel.m_bBackground then return end
+	local w, h = panel:GetWide(), panel:GetTall()
+	if panel:GetDisabled() then
+		hg.VGUI.DrawWONFrame(0, 0, w, h, 48)
+		return
 	end
+
+	hg.VGUI.PaintWONPanel(w, h, panel.Depressed or panel.Hovered)
 end
 
 local countWarning = Color(145, 145, 145)
@@ -576,14 +573,12 @@ end
 
 function SKIN:PaintMenu(panel, width, height)
 	hg.DrawBlur(panel)
-
-	surface.SetDrawColor(30, 30, 30, 150)
-	surface.DrawRect(0, 0, width, height)
+	hg.VGUI.PaintWONPanel(width, height)
 end
 
 function SKIN:PaintMenuOption(panel, width, height)
 	if (panel.m_bBackground and (panel.Hovered or panel.Highlight)) then
-		self:DrawImportantBackground(0, 0, width, height, hg.VGUI.MainColor)
+		hg.VGUI.PaintWONPanel(width, height, true)
 	end
 end
 

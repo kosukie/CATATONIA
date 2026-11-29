@@ -1373,6 +1373,36 @@ hg.attachments.agsmag = {
 	}
 }
 
+-- The pickup has a world model, but the installed light occupies no physical rail.
+hg.attachments.aom_light = {
+	aom_flashlight = {"aom_light", "", Angle(0, 0, 0), {},
+		pickupModel = "models/runaway911/props/item/flashlight.mdl"}
+}
+
+function hg.IsAoMFlashlightMode()
+	return zb and zb.CROUND == "aom_coop" and zb.IsAoMMap and zb.IsAoMMap()
+end
+
+function hg.CanMountAoMFlashlight(wep)
+	return ishgweapon(wep) and wep.IsPistolHoldType and not wep:IsPistolHoldType()
+end
+
+function hg.HasAoMFlashlight(wep)
+	if not hg.IsAoMFlashlightMode() or not hg.CanMountAoMFlashlight(wep) then return false end
+	local attachments = SERVER and wep.attachments or wep:GetNetVar("attachments", wep.attachments)
+	return attachments and attachments.aom_light and attachments.aom_light[1] == "aom_flashlight"
+end
+
+if CLIENT then
+	function hg.ApplyAoMFlashlightBeam(light)
+		light:SetFarZ(1250)
+		light:SetFOV(80)
+		light:SetBrightness(2.5)
+		light:SetConstantAttenuation(0.1)
+		light:SetLinearAttenuation(50)
+	end
+end
+
 hg.validattachments = {}
 for placement, tbl in pairs(hg.attachments) do
 	for att, attTbl in pairs(tbl) do
@@ -1384,6 +1414,7 @@ for placement, tbl in pairs(hg.attachments) do
 end
 
 local attNames = {
+	["aom_flashlight"] = "AoM Flashlight",
 	["supressor1"] = "PBS-1",
 	["supressor2"] = "Silencerco Saker 556 ASR",
 	["supressor3"] = "KAC HK USP-T",
@@ -1440,6 +1471,7 @@ local attNames = {
 }
 
 local attachmentsIcons = {
+	["aom_flashlight"] = "icon16/lightbulb.png",
 	["supressor1"] = "vgui/icons/silencer_akm",
 	["supressor2"] = "vgui/icons/silencer_assaultrifle",
 	["supressor3"] = "vgui/icons/silencer_usp",
@@ -1496,7 +1528,8 @@ local attCategoryNames = {
 	["underbarrel"] = "Underbarrel",
 	["magwell"] = "Magwells",
 	["mount"] = "Mounts",
-	["grip"] = "Grips"
+	["grip"] = "Grips",
+	["aom_light"] = "Flashlights"
 }
 hg.attachmentslaunguage = attNames
 hg.attachmentsIcons = attachmentsIcons
@@ -1510,8 +1543,8 @@ local function initAttachments()
 			att.name = attachment
 			att.Category = "ZCity Attachments " .. (attCategoryNames[possibleAtt] or "")
 			att.Spawnable = not (string.find(attachment, "0") or string.find(attachment, "empty") or string.find(attachment, "mount"))
-			att.Model = attData[2]
-			att.WorldModel = attData[2]
+			att.Model = attData.pickupModel or attData[2]
+			att.WorldModel = att.Model
 			att.SubMats = attData[4]
 			att.attachment = attData
 			att.PhysModel = attData.PhysModel or nil

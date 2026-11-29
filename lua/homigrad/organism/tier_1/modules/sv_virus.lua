@@ -4,6 +4,7 @@ local VirusModule = {}
 hg.organism.module.virus = VirusModule
 
 function VirusModule.InfectPlayer(ply)
+    if not hg.organism.AllowsBackgroundSymptoms() then return end
     if ply.Virus and ply.Virus.Infected then return end
     ply.Virus = {
         Infected = true,
@@ -140,6 +141,7 @@ function VirusModule.ApplyVirusConvulsions(ply)
 end
 
 hook.Add("Org Think", "VirusUpdate", function(ply)
+    if not hg.organism.AllowsBackgroundSymptoms() then return end
     if not ply:IsPlayer() or not ply:Alive() then return end
     if ply:IsPlayer() and ply.Virus and ply.Virus.Infected then
         VirusModule.UpdateVirusStage(ply)
@@ -149,6 +151,7 @@ hook.Add("Org Think", "VirusUpdate", function(ply)
 end)
 
 hook.Add("EntityTakeDamage", "ZombieInfect", function(target, dmginfo)
+    if not hg.organism.AllowsBackgroundSymptoms() then return end
     if target:IsPlayer() and dmginfo:GetAttacker():IsNPC() then
         local attackerClass = dmginfo:GetAttacker():GetClass()
         if attackerClass == "terminator_nextbot_zambie" or attackerClass == "terminator_nextbot_zambietorso" then

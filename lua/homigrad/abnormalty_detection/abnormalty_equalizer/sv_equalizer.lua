@@ -80,6 +80,7 @@ hook.Add("PostCleanupMap", "Abnormalties_ConjureEqualizer", function()
 end)
 
 hook.Add("PlayerPostThink", "Abnormalties_ConjureEqualizer", function(ply)
+	if not zb or not zb.IsKarmaEnabled or not zb.IsKarmaEnabled() then return end
 	if(!PLUGIN.FunMode)then
 		if(ply.armors and ply:Alive())then
 			if(ply.armors["torso"] == "ego_equalizer")then
@@ -93,6 +94,7 @@ hook.Add("PlayerPostThink", "Abnormalties_ConjureEqualizer", function(ply)
 end)
 
 hook.Add("CanEquipArmor", "Abnormalties_ConjureEqualizer", function(ply, armor_name)
+	if not zb or not zb.IsKarmaEnabled or not zb.IsKarmaEnabled() then return end
 	if(!PLUGIN.FunMode)then
 		if(armor_name == "ego_equalizer")then
 			if(ply.Karma and ply.Karma < zb.MaxKarma)then

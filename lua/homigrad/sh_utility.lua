@@ -1166,6 +1166,7 @@ local IsValid = IsValid
 		if ply.PlayerClassName == "Combine" or ply.PlayerClassName == "furry" then return false end --!! TODO: CLASS.NoFlashLight boolean
 
 		local wep = ply:GetActiveWeapon()
+		if hg.HasAoMFlashlight(wep) then return end
 
 		local flashlightwep
 

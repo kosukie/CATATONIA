@@ -273,8 +273,7 @@ CreateEndMenu = function()
 		surface.SetTextPos(w / 2 - lengthX/2,20)
 		surface.DrawText(txt)
 
-		surface.SetDrawColor( 255, 0, 0, 128)
-        surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+		hg.VGUI.DrawWONFrame(0, 0, w, h)
 	end
 	
 	local DScrollPanel = vgui.Create("DScrollPanel", hmcdEndMenu)
@@ -283,8 +282,7 @@ CreateEndMenu = function()
 	function DScrollPanel:Paint( w, h )
 		BlurBackground(self)
 
-		surface.SetDrawColor( 255, 0, 0, 128)
-        surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+		hg.VGUI.DrawWONFrame(0, 0, w, h)
 	end
 
 	for i,ply in player.Iterator() do

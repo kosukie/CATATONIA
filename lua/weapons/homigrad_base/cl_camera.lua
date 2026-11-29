@@ -270,10 +270,8 @@ function SWEP:Camera(eyePos, eyeAng, view, vellen, ply)
 	ang:Add(lerpedAdren * 1)
 	ply:SetEyeAngles(ang)
 	
-	local angRand2 = AngleRand(-0.1, 0.1)
-
-	if (ply.Karma or 100) < 70 then
-		ViewPunch2(angRand2 * (1 - ply.Karma / 60))
+	if zb and zb.IsKarmaEnabled and zb.IsKarmaEnabled() and (ply.Karma or 100) < 70 then
+		ViewPunch2(AngleRand(-0.1, 0.1) * (1 - ply.Karma / 60))
 	end
 
 	local angfuk = angfuk23

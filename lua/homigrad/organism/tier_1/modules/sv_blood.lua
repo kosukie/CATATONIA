@@ -60,8 +60,19 @@ local about_to_puke = {
 }
 
 local vecZero = Vector(0, 0, 0)
+local function CanCoughBlood(org)
+	return hg.organism.AllowsBackgroundSymptoms() or org.pneumothorax > 0
+		or org.lungsL[1] > 0 or org.lungsR[1] > 0
+end
+
 module[2] = function(owner, org, mulTime)
 	local adrenaline = math.min(org.adrenaline, 2)
+	local canCoughBlood = CanCoughBlood(org)
+
+	if not canCoughBlood then
+		org.wantToVomit = 0
+		org.vomitInThroat = nil
+	end
 
 	if org.vomitInThroat then
 		local ent = hg.GetCurrentCharacter(owner)
@@ -182,7 +193,7 @@ module[2] = function(owner, org, mulTime)
 	
 	if bleed > 0 then org.blood = max(org.blood - bleed * mulTime * 10 * org.pulse / 70, 1) end
 	
-	if (org.internalBleed > 1 or org.pneumothorax > 0) and org.blood > 2000 and org.o2[1] > 0 then
+	if canCoughBlood and (org.internalBleed > 1 or org.pneumothorax > 0) and org.blood > 2000 and org.o2[1] > 0 then
 		org.wantToVomit = org.wantToVomit or 0
 
 		org.wantToVomit = org.wantToVomit + math.Rand(0, org.internalBleed / 1000 + org.pneumothorax / 200) * mulTime * 5
@@ -264,6 +275,7 @@ function hg.organism.Vomit(owner, snd)
 end
 
 function hg.organism.CoughBlood(org)
+	if not CanCoughBlood(org) then return end
 	local ply = org.owner
 	local phr = "zcitysnd/real_sonar/" .. (ThatPlyIsFemale(ply) and "female" or "male") .. "_cough" .. math.random(4) .. ".mp3"
 	ply:EmitSound(phr)
@@ -271,6 +283,13 @@ function hg.organism.CoughBlood(org)
 	ply.lastPhr = phr
 
 	if math.random(5) == 1 then
+		local ent = hg.GetCurrentCharacter(ply)
+		if not IsValid(ent) then return end
+		local bon = "ValveBiped.Bip01_Head1"
+		local bone = ent:LookupBone(bon)
+		local mat = bone and ent:GetBoneMatrix(bone)
+		if not mat then return end
+
 		org.vomitInThroat = nil
 
 		net.Start("bloodsquirt2")

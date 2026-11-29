@@ -322,16 +322,28 @@ function DrawAppearance(ent, ply, setup)
 
 		ply.flmodel:DrawModel()
 
-		ply.flashlight = IsValid(ply.flashlight) and ply.flashlight or ProjectedTexture()
+		if not IsValid(ply.flashlight) then
+			ply.flashlight = ProjectedTexture()
+			ply.AoMFlashlightOriginalBrightness = nil
+		end
 		if ply.flashlight and ply.flashlight:IsValid() and (ply.FlashlightUpdateTime or 0) < CurTime() then
 			local flash = ply.flashlight
+			local aomCoop = hg.IsAoMFlashlightMode()
 			ply.FlashlightUpdateTime = CurTime() + 0.01
 			flash:SetTexture(mat3:GetTexture("$basetexture"))
-			flash:SetFarZ(1500)
-			flash:SetHorizontalFOV(60)
-			flash:SetVerticalFOV(60)
-			flash:SetConstantAttenuation(0.1)
-			flash:SetLinearAttenuation(50)
+			if aomCoop then
+				ply.AoMFlashlightOriginalBrightness = ply.AoMFlashlightOriginalBrightness or flash:GetBrightness()
+				hg.ApplyAoMFlashlightBeam(flash)
+			else
+				flash:SetFarZ(1500)
+				flash:SetFOV(60)
+				flash:SetConstantAttenuation(0.1)
+				flash:SetLinearAttenuation(50)
+				if ply.AoMFlashlightOriginalBrightness then
+					flash:SetBrightness(ply.AoMFlashlightOriginalBrightness)
+					ply.AoMFlashlightOriginalBrightness = nil
+				end
+			end
 			flash:SetPos(ply.flmodel:GetPos() + ply.flmodel:GetAngles():Forward() * (ply:GetVelocity():Length() / 10 + 15))
 			flash:SetAngles(ply.flmodel:GetAngles())
 			flash:Update()

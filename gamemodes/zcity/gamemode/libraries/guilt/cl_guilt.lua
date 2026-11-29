@@ -35,6 +35,7 @@ net.Receive("get_karma",function(len)
 end)
 
 concommand.Add("hg_guilt_menu",function(ply, cmd, args)
+    if not zb.IsKarmaEnabled() then return end
     net.Start("open_guilt_menu")
     net.SendToServer()
 end)
@@ -42,6 +43,7 @@ end)
 local OpenMenu
 
 net.Receive("open_guilt_menu", function()
+    if not zb.IsKarmaEnabled() then return end
     local tbl = net.ReadTable()
     
     OpenMenu(tbl)
@@ -66,13 +68,18 @@ end
 
 local showstuff = CurTime() + 5
 hook.Add("Player_Death","karmacheck",function(ply)
-    if ply != LocalPlayer() then return end
+    if not zb.IsKarmaEnabled() or ply != LocalPlayer() then return end
     
     showstuff = CurTime() + 5
 end)
 
 local pressed
 hook.Add("HUDPaint","shownotification",function()
+    if not zb.IsKarmaEnabled() then
+        if IsValid(guiltMenu) then guiltMenu:Remove() end
+        showstuff = 0
+        return
+    end
     if LocalPlayer():Alive() then return end
 
     if showstuff > CurTime() then
@@ -120,8 +127,7 @@ OpenMenu = function(tbl)
     function button:Paint(w,h)
         BlurBackground(self)
 
-        surface.SetDrawColor( 255, 0, 0, 128)
-        surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+        hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
 
         local x, y = w / 2, h / 2
         local txt = "Exit"
@@ -141,8 +147,7 @@ OpenMenu = function(tbl)
 	function guiltMenu:Paint( w, h )
 		BlurBackground(self)
 
-		surface.SetDrawColor( 255, 0, 0, 128)
-        surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+		hg.VGUI.PaintWONPanel(w, h)
 	end
 
     local first = true
@@ -164,13 +169,13 @@ OpenMenu = function(tbl)
         local clr = 255
         but.Paint = function(self,w,h)
             BlurBackground(self)
-            clr = LerpFT(0.1, clr, self:IsHovered() and 0 or 255)
-            surface.SetDrawColor( 255, 0, 0, 128)
-            surface.DrawOutlinedRect( 0, 0, w, h, 2.5 )
+            local hovered = self:IsHovered()
+            clr = LerpFT(0.1, clr, hovered and 255 or 205)
+            hg.VGUI.PaintWONPanel(w, h, hovered)
 
             local x, y = 0, h / 2
             surface.SetFont("HomigradFont")
-            surface.SetTextColor(clr,255,clr,255)
+            surface.SetTextColor(clr, clr, clr, 255)
             local w, h = surface.GetTextSize(txt)
             surface.SetTextPos(x + ScreenScale(5), y - h / 2)
             surface.DrawText(txt)
