@@ -625,19 +625,20 @@ function SWEP:FireBullet()
 	end
 
     local numbullet = ammotype.NumBullet or 1
+	local stockRecoil = self:GetStockRecoilMultiplier()
 
 	if not IsValid(owner) then
 		local phys = self:GetPhysicsObject()
 
 		if IsValid(phys) then
-			phys:ApplyForceOffset(-dir * self.Primary.Force * 5, pos)
+			phys:ApplyForceOffset(-dir * self.Primary.Force * 5 * stockRecoil, pos)
 		end
 	else
 		local char = hg.GetCurrentCharacter(owner)
 		local phys = char:GetPhysicsObjectNum(0)
 		
 		if IsValid(phys) then
-			phys:ApplyForceCenter(-dir * math.min(self.Primary.Force, 70) * 40 * (self.NumBullet or 1))
+			phys:ApplyForceCenter(-dir * math.min(self.Primary.Force, 70) * 40 * (self.NumBullet or 1) * stockRecoil)
 		end
 	end
 

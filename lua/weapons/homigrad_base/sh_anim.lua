@@ -147,7 +147,7 @@ function SWEP:AnimHold()
 	//self.holdtype = self.attachments.grip and #self.attachments.grip ~= 0 and hg.attachments.grip[self.attachments.grip[1]].holdtype or self.HoldType
 	self.holdtype = self.HoldType
 	--self.holdtype = self.holster and (self.holster - CurTime()) / (self.CooldownHolster / self.Ergonomics) < 0.5 and "normal" or self.holdtype
-	self.holdtype = ((self.deploy and (self.deploy - CurTime()) / (self.CooldownDeploy / self.Ergonomics) > 0.5)) and "normal" or self.holdtype
+	self.holdtype = ((self.deploy and (self.deploy - CurTime()) / self:GetDeployDuration() > 0.5)) and "normal" or self.holdtype
 	self.holdtype = ((self:IsPistolHoldType() or self.CanEpicRun) and ((ply.posture == 7 or ply.posture == 8 or self:IsSprinting()) or (self:IsPistolHoldType() and ply.posture == 9) and not self.reload)) and "slam" or self.holdtype
 	if self.OneHanded and not self.reload then
 		self.holdtype = "slam"
@@ -223,7 +223,7 @@ function SWEP:AnimApply_ShootRecoil(time)
 	local animpos = self:GetAnimPos_Shoot(time, 0.3)
 	animpos = math.ease.InOutSine(animpos)
 	animpos = animpos * ((self:IsZoom() and self.SpreadMulZoom or self.SpreadMul) + math_max(self.Primary.Force / 110 - 1, 0)) * (( not owner:IsNPC() and owner:Crouching() ) and self.CrouchMul or 1) * 0.75
-	animpos = animpos * self.AnimShootMul
+	animpos = animpos * self.AnimShootMul * self:GetStockRecoilMultiplier()
 	--if animpos > 0 then
 		if CLIENT and (owner ~= LocalPlayer() or LocalPlayer() ~= GetViewEntity()) then
 			angShoot[3] = -15 * animpos * self.Primary.Force / 50 * (self.NumBullet and self.NumBullet * 0.5 or 1)
@@ -288,7 +288,13 @@ function SWEP:CloseAnim(dtime)
 		end
 	end--]]
 	
-	local _, point, dis = util.DistanceToLine(pos, pos - ang:Forward() * 70, owner:EyePos())
+	local forward = ang:Forward()
+	local _, point, dis = util.DistanceToLine(pos, pos - forward * 70, owner:EyePos())
+	if self:IsStockFolded() then
+		local reduction = math.min(dis, self.FoldingStock.LengthReduction)
+		pos = pos - forward * reduction
+		dis = dis - reduction
+	end
 	
 	--dis = math.ceil(dis)
 	

@@ -299,6 +299,16 @@ local lpos2, lang2 = Vector(0,5,0), Angle(0,0,0)
 local reloadlerp = 0
 SWEP.GetDebug = false
 
+local function ApplyStockBodygroup(wep, model)
+	local stock = wep.FoldingStock
+	if not stock or not IsValid(model) then return end
+
+	local value = wep:IsStockFolded() and stock.Folded or stock.Unfolded
+	if model:GetBodygroupCount(stock.Bodygroup) > value and model:GetBodygroup(stock.Bodygroup) ~= value then
+		model:SetBodygroup(stock.Bodygroup, value)
+	end
+end
+
 local function DrawWorldModel(self, force)
 	if RENDERING_SCOPE == self then return end
 	if not IsValid(self) or not self.WorldModel_Transform then return end
@@ -353,6 +363,8 @@ local function DrawWorldModel(self, force)
 	end
 
 	if IsValid(self.worldModel) and willdraw then
+		-- The camera, third-person render and dropped SWEP all draw this model.
+		ApplyStockBodygroup(self, self.worldModel)
 		if self:ShouldUseFakeModel() then
 			if self:IsLocal2() then
 				local WorldModel = self.worldModel
@@ -517,6 +529,7 @@ function SWEP:CreateWorldModel()
 	if self.ModelCreated then
 		self:ModelCreated(model)
 	end
+	ApplyStockBodygroup(self, model)
 
 	//hg.models[model:GetModel()] = model
 	
@@ -739,7 +752,7 @@ function SWEP:WorldModel_Transform_Holstered()
 			newPos, newAng = LocalToWorld(self.FakePos, self.FakeAng, newPos, newAng)
 		end
 		local booba = self.deploy
-		local booba2 = self.deploy and (self.CooldownDeploy / self.Ergonomics)
+		local booba2 = self.deploy and self:GetDeployDuration()
 		
 		local lerp = (not booba) and 0 or math.Clamp(1 - ((booba - CurTime()) / booba2) * 1.2, 0, 1)
 		lerp = math.ease.InOutExpo(lerp)

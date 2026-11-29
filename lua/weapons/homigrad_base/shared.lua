@@ -168,7 +168,7 @@ function SWEP:Initialize()
 	
 	self.SlotPos = self:IsPistolHoldType() and 1 or 2
 
-	self.deploy = CurTime() + self.CooldownDeploy / self.Ergonomics
+	self.deploy = CurTime() + self:GetDeployDuration()
 
 	self:ClearAttachments()
 
@@ -308,6 +308,18 @@ end
 local hg_aimtoshoot = ConVarExists("hg_aimtoshoot") and GetConVar("hg_aimtoshoot") or CreateConVar("hg_aimtoshoot", 0, {FCVAR_ARCHIVE, FCVAR_NOTIFY, FCVAR_REPLICATED}, "Toggle DarkRP-like shooting system (aim to shoot): 0 - disabled; 1 - hipfire only; 2 - aiming only", 0, 2)
 local owner
 local CurTime = CurTime
+function SWEP:IsStockFolded()
+	return self.FoldingStock and self:GetStockFolded() or false
+end
+
+function SWEP:GetStockHandlingMultiplier()
+	return self:IsStockFolded() and self.FoldingStock.HandlingMultiplier or 1
+end
+
+function SWEP:GetStockRecoilMultiplier()
+	return self:IsStockFolded() and self.FoldingStock.RecoilMultiplier or 1
+end
+
 function SWEP:IsZoom()
 	local owner = self:GetOwner()
 
@@ -1802,7 +1814,7 @@ function SWEP:GetAdditionalValues()
 
 	--self.AdditionalPosPreLerp[3] = self.AdditionalPosPreLerp[3] - ((ply.lean or 0) * 2)
 	
-	local val = math.Clamp((self.deploy and ((self.deploy - CurTime()) * 10) --[[or self.holster and (((self.CooldownDeploy / self.Ergonomics) - (self.holster - CurTime())) * 10)]] or 0) / (self.CooldownDeploy / self.Ergonomics),0,10)
+	local val = math.Clamp((self.deploy and ((self.deploy - CurTime()) * 10) or 0) / self:GetDeployDuration(),0,10)
 
 	self.AdditionalPosPreLerp[2] = self.AdditionalPosPreLerp[2] - val * 1.5
 	self.AdditionalPosPreLerp[1] = self.AdditionalPosPreLerp[1] - val * 2 * (self:IsPistolHoldType() and 0.5 or 0.75)
@@ -2041,6 +2053,7 @@ function SWEP:GetAdditionalValues()
 	local speed_add = math.Clamp(1 / skillissue,0.5,1.5)
 	
 	if not suiciding and !self.norecoil then
+		local stockRecoil = self:GetStockRecoilMultiplier()
 		local mulhuy = (self:IsPistolHoldType() or self.PistolKinda) and 2 or (((ply.posture == 1 and not self:IsZoom()) or ply.posture == 7 or ply.posture == 8) and 2 or 0.75)
 		local animpos = self:GetAnimShoot2(0.09 * mulhuy / host_timescale(), true)
 		local shit = 0.2 * mulhuy / host_timescale()
@@ -2049,8 +2062,8 @@ function SWEP:GetAdditionalValues()
 		animpos = animpos * 0.15 * mulhuy * (self:IsPistolHoldType() and 1 or 1)
 		animpos = animpos * math.min((self.Primary.Force2 or self.Primary.Force) / 40,3) * ((self.NumBullet or 1) * 3 or 1) * (self.animposmul or 1) // * 4
 
-		self.AdditionalPos2 = self.AdditionalPos2 - (self.AdditionalAng + self.AdditionalAng2):Forward() * animpos * 9
-		local shit2 = (1 / self.weight) * (self.NumBullet or 3) / 3 * 0.5
+		self.AdditionalPos2 = self.AdditionalPos2 - (self.AdditionalAng + self.AdditionalAng2):Forward() * animpos * 9 * stockRecoil
+		local shit2 = (1 / self.weight) * (self.NumBullet or 3) / 3 * 0.5 * stockRecoil
 		self.AdditionalPos2[2] = self.AdditionalPos2[2] + math.sin(animpos3) * 1 * shit2
 		self.AdditionalPos2[1] = self.AdditionalPos2[1] + math.sin(animpos3) * -1 * shit2
 		self.AdditionalAng2[2] = self.AdditionalAng2[2] + math.sin(animpos3) * -2 * shit2
@@ -2060,7 +2073,7 @@ function SWEP:GetAdditionalValues()
 		//self.AdditionalPos2[3] = self.AdditionalPos2[3] + animpos * ply.offsetView[2] * 0.2
 		
 		if self.podkid or self:IsPistolHoldType() then
-			local animpos2 = self:GetAnimShoot2(0.05 * mulhuy / host_timescale(), true)
+			local animpos2 = self:GetAnimShoot2(0.05 * mulhuy / host_timescale(), true) * stockRecoil
 			self.AdditionalAng2[2] = self.AdditionalAng2[2] + animpos2 * 20 * (self.podkid or 1)
 			self.AdditionalAng2[3] = self.AdditionalAng2[3] + animpos2 * 10 * (self.podkid or 1)
 			self.AdditionalAng2[1] = self.AdditionalAng2[1] + animpos2 * -5 * (self.podkid or 1)
@@ -2377,6 +2390,10 @@ function SWEP:SetupDataTables()
 	self:NetworkVar( "Entity", 2, "HolsterWep" )
 	self:NetworkVar( "Angle", 3, "OffsetView" )
 	self:NetworkVar( "Float", 4, "ButtstockAttack" )
+
+	if self.FoldingStock then
+		self:NetworkVar("Bool", 0, "StockFolded")
+	end
 
 	//if (SERVER) then
 		//self:NetworkVarNotify( "OffsetView", self.OnVarChanged )

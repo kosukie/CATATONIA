@@ -86,8 +86,9 @@ end)
 SWEP.Initialzed = false
 function SWEP:Deploy()
 	local time = CurTime()
+	local duration = self:GetDeployDuration()
 	if SERVER and self.Initialzed and not self:GetOwner().noSound then
-		timer.Simple(self.CooldownDeploy / self.Ergonomics * 0.4, function()
+		timer.Simple(duration * 0.4, function()
 			if IsValid(self) and IsValid(self:GetOwner()) then
 				self:GetOwner():EmitSound(self.DeploySnd[1], 65)
 			end
@@ -98,7 +99,7 @@ function SWEP:Deploy()
 	self.holster = nil
 	self:SetHolster(0)
 	
-	self.deploy = time + self.CooldownDeploy / self.Ergonomics
+	self.deploy = time + duration
 	self:SetDeploy(self.deploy)
 
 	--self.endedholster = false

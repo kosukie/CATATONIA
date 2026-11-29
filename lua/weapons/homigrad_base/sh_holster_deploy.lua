@@ -5,6 +5,10 @@ SWEP.HolsterSnd = {"homigrad/weapons/holster_rifle.mp3", 55, 100, 110}
 SWEP.CooldownDeploy = 1
 SWEP.DeploySnd = {"homigrad/weapons/draw_rifle.mp3", 65, 100, 110}
 
+function SWEP:GetDeployDuration()
+	return self.CooldownDeploy / self.Ergonomics / self:GetStockHandlingMultiplier()
+end
+
 --!! fix ts shit
 function SWEP:Step_HolsterDeploy(time)
 	self.deploy = self:GetDeploy() != 0 and self:GetDeploy() or nil
@@ -85,7 +89,7 @@ function SWEP:Deploy()
 	--[[self.holster = nil
 	self:SetHolster(0)]]
 
-	self.deploy = time + self.CooldownDeploy / self.Ergonomics
+	self.deploy = time + self:GetDeployDuration()
 	self:SetDeploy(self.deploy)
 
 	return true

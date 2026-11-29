@@ -67,6 +67,27 @@ else
 	end)
 end
 
+if SERVER then
+	util.AddNetworkString("hg_set_stock_folded")
+	net.Receive("hg_set_stock_folded", function(_, ply)
+		local wep = net.ReadEntity()
+		local folded = net.ReadBool()
+		if not ply:Alive() or not IsValid(wep) or ply:GetActiveWeapon() ~= wep or wep:GetOwner() ~= ply then return end
+		if not ishgweapon(wep) or not wep.FoldingStock or wep:IsStockFolded() == folded then return end
+
+		local organism = ply.organism
+		if not organism or not organism.canmove or ply.suiciding then return end
+		local now = CurTime()
+		if (wep.NextStockChange or 0) > now or wep:GetHolster() > now then return end
+		if not wep:CanUse() or wep:GetNetVar("shootgunReload", 0) > now then return end
+
+		wep.NextStockChange = now + 0.4
+		wep:SetStockFolded(folded)
+		local stock = wep.FoldingStock
+		wep:EmitSound(folded and stock.FoldSound or stock.UnfoldSound, 60)
+	end)
+end
+
 hg.postures = {
     [0] = "Regular hold",
     [1] = "Hipfire",
@@ -182,6 +203,20 @@ if CLIENT then
 			end
 
 			return
+		end
+
+		if wep.FoldingStock then
+			local folded = wep:IsStockFolded()
+			hg.radialOptions[#hg.radialOptions + 1] = {
+				function(mouseClick)
+					if mouseClick ~= 1 or lply:GetActiveWeapon() ~= wep then return end
+					net.Start("hg_set_stock_folded")
+					net.WriteEntity(wep)
+					net.WriteBool(not folded)
+					net.SendToServer()
+				end,
+				folded and "Unfold Stock" or "Fold Stock",
+			}
 		end
 		
         local tbl = {

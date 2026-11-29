@@ -22,6 +22,17 @@ SWEP.FakeAttachment = "1"
 SWEP.AttachmentPos = Vector(0.4,0.5,0)
 SWEP.AttachmentAng = Angle(0,0,0)
 SWEP.FakeBodyGroups = "000000002"
+SWEP.FoldingStock = {
+	-- Z-City Content: bodygroup "7", newest_stock_extended / newest_stock_folded.
+	Bodygroup = 3,
+	Unfolded = 0,
+	Folded = 2,
+	LengthReduction = 7,
+	HandlingMultiplier = 1.3,
+	RecoilMultiplier = 1.45,
+	FoldSound = "weapons/arccw_ur/spas12/forearm_back.ogg",
+	UnfoldSound = "weapons/arccw_ur/spas12/forearm_forward.ogg",
+}
 
 SWEP.FakeEjectBrassATT = "2"
 SWEP.FakeViewBobBone = "CAM_Homefield"
@@ -169,12 +180,9 @@ function SWEP:AnimHoldPost()
 end
 
 function SWEP:ModelCreated(model)
-	if CLIENT and self:GetWM() and not isbool(self:GetWM()) and isstring(self.FakeBodyGroups) then
-		self:GetWM():ManipulateBoneScale(57, vector_origin)
-		self:GetWM():ManipulateBoneScale(58, vector_origin)
-		self:GetWM():SetBodyGroups(self.FakeBodyGroups)
-		--local ent = self:GetWM()
-		--ent:SetColor(Color(255,0,0))
+	if CLIENT and IsValid(model) then
+		model:ManipulateBoneScale(57, vector_origin)
+		model:ManipulateBoneScale(58, vector_origin)
 	end
 end
 
