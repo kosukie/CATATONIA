@@ -1,0 +1,5 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/catatonia/david/david_facemap"
+	"$halflambert" "1"
+}
