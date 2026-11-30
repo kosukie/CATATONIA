@@ -17,6 +17,7 @@ A hardcore horror fork of Z-City for Garry’s Mod, inspired by *Afraid of Monst
 - **Tab scoreboard.** Player and spectator lists, ping, Join / Spectate, mute and voice volume. The admin context menu includes Reset Organism and karma controls when karma is enabled.
 - **VGUI panels.** Attachments, settings, Appearance, achievements, account and voting panels share the same style. Achievement descriptions wrap and the card scrolls when it runs out of room.
 - **Discord and Steam Rich Presence.** Discord displays the active mode and full map name, for example **AoM Coop — aom_hospital**. Steam Presence uses the **Z-City: CATATONIA** name. Both integrations require their respective client modules. [gdiscord](https://github.com/fluffy-servers/gmod-discord-rpc/releases/tag/1.2.1) · [steamrichpresencer](https://github.com/YuRaNnNzZZ/gmcl_steamrichpresencer/releases/tag/2023.07.20)
+  <p align="center"><img src=".github/assets/catatonia_discord_rpc.png" width="520" alt="CATATONIA"></p>
 
 ### AoM Coop
 
@@ -49,6 +50,7 @@ A hardcore horror fork of Z-City for Garry’s Mod, inspired by *Afraid of Monst
 - **Scoreboard на Tab.** Списки игроков и зрителей, пинг, Join / Spectate, мут и регулировка громкости. Администратору доступны контекстные действия, включая Reset Organism и управление включённой кармой.
 - **Окна VGUI.** Общий стиль для меню обвесов, настроек, внешности, достижений, аккаунта и голосований. Карточки достижений переносят длинный текст и прокручиваются при нехватке места.
 - **Discord и Steam Rich Presence.** Discord показывает активный режим и полное имя карты, например **AoM Coop — aom_hospital**. Steam Presence использует название **Z-City: CATATONIA**. Для интеграций нужны отдельные клиентские модули. [gdiscord](https://github.com/fluffy-servers/gmod-discord-rpc/releases/tag/1.2.1) · [steamrichpresencer](https://github.com/YuRaNnNzZZ/gmcl_steamrichpresencer/releases/tag/2023.07.20)
+  <p align="center"><img src=".github/assets/catatonia_discord_rpc.png" width="520" alt="CATATONIA"></p>
 
 ### AoM Coop
 
