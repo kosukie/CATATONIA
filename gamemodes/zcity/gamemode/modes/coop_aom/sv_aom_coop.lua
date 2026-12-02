@@ -39,7 +39,6 @@ function MODE:EquipSurvivor(ply)
     local persistence = hg.CoopPersistence
     local steamID = ply:SteamID()
     ply.AoMSpawnedAt = CurTime()
-    ply:SetNWFloat("CatatoniaAoMSpawnedAt", ply.AoMSpawnedAt)
     self:GetPlySpawn(ply)
     ply:SetPlayerClass("Refugee", {bNoEquipment = true})
     ApplyAppearance(ply, nil, nil, nil, true, true)
@@ -56,7 +55,7 @@ function MODE:EquipSurvivor(ply)
     end
     ply:Give("weapon_hands_sh")
     ply:SelectWeapon("weapon_hands_sh")
-    self:TrackAchievementSurvivor(ply)
+    if CatatoniaDossier then CatatoniaDossier.VisitAoM(ply) end
 end
 
 function MODE:GiveEquipment()
@@ -239,11 +238,9 @@ function MODE:RoundThink()
         end
         persistence.SaveAllPlayers(exit.map)
         hg.CheckMapCompleted(game.GetMap(), true)
-        local mapExit = trigger:CreatedByMap()
         trigger:Fire("FireUser3", "", 0, survivors[1], trigger)
         zb.AddFade()
         timer.Simple(0.5, function()
-            if mapExit then self:SaveAchievementTransition(exit.map) end
             RunConsoleCommand("changelevel", exit.map)
         end)
         return

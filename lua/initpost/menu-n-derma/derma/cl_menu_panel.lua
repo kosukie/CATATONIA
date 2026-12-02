@@ -4,7 +4,7 @@ local title = "CATATONIA"
 local titleFont = "CatatoniaMenuTitle"
 local titleBlurFont = "CatatoniaMenuTitleBlur"
 local buttonFont = "CatatoniaMenuButton"
-local fontFamily = system.IsLinux() and "AoM.ttf" or "JohnstempW04-Medium"
+local fontFamily = hg.CatatoniaMenuFont
 local titleSize = math.Clamp(math.floor(math.min(ScreenScale(40), ScreenScaleH(65))), 4, 255)
 local buttonSize = math.Clamp(math.floor(math.min(ScreenScale(15), ScreenScaleH(24))), 4, 255)
 
@@ -294,6 +294,10 @@ local Selects = {
         hg.DrawSettings(pp) 
     end},
     {Title = "Appearance", Tab = true, Func = function(luaMenu,pp) hg.CreateApperanceMenu(pp) end},
+    {Title = "CRIMINAL DOSSIER", GamemodeOnly = true, Func = function(luaMenu)
+        if not CatatoniaDossier then return end
+        CatatoniaDossier.Open(LocalPlayer())
+    end},
     {Title = "Return", Func = function(luaMenu) luaMenu:Close() end},
 }
 
@@ -446,6 +450,7 @@ end
 vgui.Register( "ZMainMenu", PANEL, "ZFrame")
 
 hook.Add("OnPauseMenuShow","OpenMainMenu",function()
+    if CatatoniaDossier and CatatoniaDossier.Close() then return false end
     local run = hook.Run("OnShowZCityPause")
     if run != nil then
         return run

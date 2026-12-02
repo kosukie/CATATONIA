@@ -17,6 +17,10 @@ local function IsAoMMonster(ent)
     return IsValid(ent) and ent:IsNPC() and string.StartWith(ent:GetClass(), "npc_vj_aom_")
 end
 
+hook.Add("OnNPCKilled", "CatatoniaDossierAoMEnemies", function(npc, attacker)
+    if CatatoniaDossier and IsAoMMonster(npc) then CatatoniaDossier.AoMEnemyKilled(attacker) end
+end)
+
 local function TrackMonster(npc)
     if not IsValid(npc) or not npc:IsNPC() or monsters[npc] then return end
     local aom = IsAoMMonster(npc)

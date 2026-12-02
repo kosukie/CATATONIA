@@ -1,40 +1,82 @@
 if not zb.IsAoMMap() then return end
 
-local MODE = MODE
 local statusMessage = "CatatoniaAoMTeammateCondition"
 local nearbyDistanceSqr = 375 ^ 2
 local contactDistanceSqr = 787 ^ 2 -- Approximately 20 metres in Source units.
 local contactTimeout, unseenDeathTimeout = 2, 6
 local observations, deathTimes = {}, {}
+local mapKeys = {}
 
 util.AddNetworkString(statusMessage)
 
 local storyItems = {hg_flashlight = true, item_flashlight_aom = true, aom_spear = true}
 
-local function IsStoryItem(class, weapon)
-    if storyItems[class] or (weapon and weapon.AoMStoryItem) then return true end
-    local definition = weapons.GetStored(class) or scripted_ents.GetStored(class)
-    if definition and (definition.AoMStoryItem or (definition.t and definition.t.AoMStoryItem)) then return true end
+local function IsDoorKey(class, weapon)
+    if weapon and weapon.AoMDoorKey then return true end
+    if class == "weapon_handcuffs_key" then return false end
     for word in class:lower():gmatch("[a-z]+") do
         if word == "key" or word == "keycard" then return true end
     end
     return false
 end
 
+local function IsStoryItem(class, weapon)
+    if storyItems[class] or (weapon and weapon.AoMStoryItem) then return true end
+    local definition = weapons.GetStored(class) or scripted_ents.GetStored(class)
+    if definition and (definition.AoMStoryItem or (definition.t and definition.t.AoMStoryItem)) then return true end
+    return false
+end
+
 local function CountStoryItems(ply)
-    if not ply:Alive() then return 0 end
-    local found, count = {}, 0
+    if not ply:Alive() then return 0, false end
+    local keys = mapKeys[ply]
+    local found, count = {}, keys and table.Count(keys) or 0
+    local hasKey = count > 0
     for _, weapon in ipairs(ply:GetWeapons()) do
         local class = weapon:GetClass()
-        if IsStoryItem(class, weapon) then
+        local key = IsDoorKey(class, weapon)
+        if key or IsStoryItem(class, weapon) then
             found[class] = true
             count = count + 1
         end
+        hasKey = hasKey or key
     end
     for class, item in pairs(ply:GetNetVar("Inventory", {}).Weapons or {}) do
-        if item and not found[class] and IsStoryItem(class) then count = count + 1 end
+        if not item or found[class] then continue end
+        local key = IsDoorKey(class, weapons.GetStored(class))
+        if key or IsStoryItem(class) then count = count + 1 end
+        hasKey = hasKey or key
     end
-    return count
+    return count, hasKey
+end
+
+-- In the CATATONIA BSPs these buttons run the key pickup and unlock logic via map I/O.
+local map = game.GetMap()
+local chapter = map:match("^aom_(.+)$") or map:match("^aomdc_(.+)$")
+local houseKeys, gardenKeys = {n2wall = 2, n3wall = 3}, {n1wall = 1, n2wall = 2, n3wall = 3}
+local keyButtons = ({
+    hospital = {n1wall = 1, n2wall = 2},
+    backalley = {n2wall = 2},
+    darkalley = {n2wall = 2},
+    city3 = {n2wall = 2},
+    cityz = {n2wall = 2},
+    ["1forhouse"] = houseKeys, ["2forhouse"] = houseKeys, ["3forhouse"] = houseKeys,
+    ["2sorgarden"] = gardenKeys, ["3sorgarden"] = gardenKeys
+})[chapter]
+
+if keyButtons then
+    hook.Add("AcceptInput", "CatatoniaAoMKeyPickup", function(ent, input, activator, caller)
+        if input:lower() ~= "trigger" or ent:GetClass() ~= "multi_manager" or not ent:CreatedByMap()
+            or not IsValid(caller) or caller:GetClass() ~= "func_button" or not caller:CreatedByMap() then return end
+        local key = keyButtons[caller:GetName()]
+        if not key or ent:GetName() ~= "multin" .. key then return end
+        local round = CurrentRound()
+        if not round or round.name ~= "aom_coop" or zb.ROUND_STATE ~= 1 or not IsValid(activator)
+            or not activator:IsPlayer() or not activator:Alive() or activator:Team() == TEAM_SPECTATOR then return end
+        mapKeys[activator] = mapKeys[activator] or {}
+        mapKeys[activator][key] = true
+        activator:SetNWBool("CatatoniaAoMDoorKey", true)
+    end)
 end
 
 local function GetBody(ply, diedNow)
@@ -91,7 +133,7 @@ end
 local function UpdateHUD(diedNow)
     local round = CurrentRound()
     if not round or round.name ~= "aom_coop" then
-        observations, deathTimes = {}, {}
+        observations, deathTimes, mapKeys = {}, {}, {}
         return
     end
 
@@ -110,12 +152,13 @@ local function UpdateHUD(diedNow)
                 condition = deathAt and "DEAD" or ReadCondition(ply),
                 deathAt = deathAt
             }
-            local count = CountStoryItems(ply)
+            local count, hasKey = CountStoryItems(ply)
             if ply:GetNWInt("CatatoniaAoMStoryItems") ~= count then ply:SetNWInt("CatatoniaAoMStoryItems", count) end
+            if ply:GetNWBool("CatatoniaAoMDoorKey") ~= hasKey then ply:SetNWBool("CatatoniaAoMDoorKey", hasKey) end
+        else
+            mapKeys[ply] = nil
+            if ply:GetNWBool("CatatoniaAoMDoorKey") then ply:SetNWBool("CatatoniaAoMDoorKey", false) end
         end
-        local issue = MODE:GetAchievementRunIssue(ply)
-        local status = issue == "" and "VALID" or issue
-        if ply:GetNWString("CatatoniaAoMRunStatus") ~= status then ply:SetNWString("CatatoniaAoMRunStatus", status) end
     end
 
     for _, viewer in player.Iterator() do
@@ -156,9 +199,32 @@ local function UpdateHUD(diedNow)
 end
 
 timer.Create("CatatoniaAoMCoopHUD", 0.25, 0, UpdateHUD)
-hook.Add("PlayerDeath", "CatatoniaAoMCoopHUD", UpdateHUD)
+local function ClearKeyCarrier(ply)
+    mapKeys[ply] = nil
+    ply:SetNWBool("CatatoniaAoMDoorKey", false)
+    UpdateHUD(ply)
+end
+hook.Add("PlayerDeath", "CatatoniaAoMCoopHUD", ClearKeyCarrier)
+hook.Add("PlayerSilentDeath", "CatatoniaAoMCoopHUD", ClearKeyCarrier)
+
+hook.Add("PostCleanupMap", "CatatoniaAoMCoopHUD", function()
+    mapKeys = {}
+    UpdateHUD()
+end)
+
+hook.Add("SetupPlayerVisibility", "CatatoniaAoMKeyCarrier", function(viewer)
+    local round = CurrentRound()
+    if not round or round.name ~= "aom_coop" or viewer:Team() == TEAM_SPECTATOR then return end
+    for _, carrier in player.Iterator() do
+        if carrier == viewer or carrier:Team() == TEAM_SPECTATOR or not carrier:Alive()
+            or not carrier:GetNWBool("CatatoniaAoMDoorKey") then continue end
+        local body = GetBody(carrier)
+        if not body:TestPVS(viewer) then AddOriginToPVS(body:WorldSpaceCenter()) end
+    end
+end)
 
 hook.Add("PlayerDisconnected", "CatatoniaAoMCoopHUD", function(ply)
     observations[ply] = nil
     deathTimes[ply] = nil
+    mapKeys[ply] = nil
 end)

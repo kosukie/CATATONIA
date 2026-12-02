@@ -69,7 +69,7 @@ function ENT:Detonate()
 		elseif (ent ~= self) and (ent:GetClass() == "func_physbox") then
 			constraint.RemoveAll(ent)
 		elseif (ent ~= self) and hgIsDoor(ent) and not ent:GetNoDraw() then
-			hgBlastThatDoor(ent, (ent:GetPos() - self:GetPos()):GetNormalized() * 750)
+			hgBlastThatDoor(ent, (ent:GetPos() - self:GetPos()):GetNormalized() * 750, Attacker)
 		end
 	end
 

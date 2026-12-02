@@ -547,6 +547,11 @@ local scoreboardProperties = {"notify", "givegun", "strip", "fullstrip", "reset_
 local function OpenScoreboardPlayerMenu(ply)
 	if not IsValid(ply) then return end
 	local menu = DermaMenu()
+	if CatatoniaDossier then
+		menu:AddOption("Открыть досье", function()
+			if IsValid(ply) then CatatoniaDossier.Open(ply) end
+		end)
+	end
 	menu:AddOption("Account", function()
 		if IsValid(ply) then zb.Experience.AccountMenu(ply) end
 	end)
@@ -635,21 +640,16 @@ local function AddScoreboardRow(list, ply)
 	row:SetTooltip(name)
 
 	function row:DoClick()
-		if LocalPlayer():IsAdmin() then OpenScoreboardPlayerMenu(ply) return end
-		if IsValid(ply) and not ply:IsBot() then
-			gui.OpenURL("https://steamcommunity.com/profiles/" .. ply:SteamID64())
-		end
+		OpenScoreboardPlayerMenu(ply)
 	end
 	function row:DoRightClick()
 		OpenScoreboardPlayerMenu(ply)
 	end
-	if LocalPlayer():IsAdmin() and not ply:IsBot() then
-		-- The profile link remains available when the primary click opens admin actions.
-		row:SetTooltip(name .. "\nClick for player actions")
-	end
+	row:SetTooltip(name .. "\nClick for player actions")
 end
 
 function GM:ScoreboardShow()
+	if CatatoniaDossier and CatatoniaDossier.IsOpen() then return true end
 	if IsValid(scoreBoardMenu) then scoreBoardMenu:Remove() end
 	Dynamic = 0
 	scoreBoardMenu = vgui.Create("ZFrame")

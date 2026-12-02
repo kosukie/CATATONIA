@@ -640,6 +640,7 @@ SWEP.ShootAnimMul = 2
 SWEP.shot2 = 0
 SWEP.shot = 0
 function SWEP:PrimaryShoot()
+	if SERVER and CatatoniaDossier then CatatoniaDossier.Count(self:GetOwner(), "shots") end
 	local ammotype = hg.ammotypeshuy[self.Primary.Ammo].BulletSettings
 	if ammotype.IsBlank then
 		self.dwr_reverbDisable = nil

@@ -97,6 +97,13 @@ if SERVER then
 		local entOwner = IsValid(owner.FakeRagdoll) and owner.FakeRagdoll or owner
 
 		local injected = math.min(FrameTime() * 0.5, self.modeValues[1])
+		if CatatoniaDossier and injected > 0 then
+			self.CatatoniaDossierRecipients = self.CatatoniaDossierRecipients or {}
+			if not self.CatatoniaDossierRecipients[org.owner] then
+				self.CatatoniaDossierRecipients[org.owner] = true
+				CatatoniaDossier.Count(org.owner, "medicine")
+			end
+		end
 		org.analgesiaAdd = math.min(org.analgesiaAdd + injected, 4)
 		self.modeValues[1] = math.max(self.modeValues[1] - injected, 0)
 

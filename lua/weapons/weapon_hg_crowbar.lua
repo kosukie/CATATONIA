@@ -142,7 +142,7 @@ end
 
 function SWEP:PrimaryAttackAdd(ent)
     if hgIsDoor(ent) and math.random(10) > 8 then
-        hgBlastThatDoor(ent,self:GetOwner():GetAimVector() * 30 + self:GetOwner():GetVelocity())
+        hgBlastThatDoor(ent,self:GetOwner():GetAimVector() * 30 + self:GetOwner():GetVelocity(), self:GetOwner())
     end
 end
 

@@ -665,12 +665,14 @@ local function Respawn(ply,body)
             hg.LightStunPlayer( ply )
 
             timer.Simple(0.1, function()
+                local model = body:GetModel()
+                local canUseModel = not CatatoniaDossier or CatatoniaDossier.CanUseModel(ply, model)
                 if body.CurAppearance then
                     local color = body:GetNWVector("PlayerColor", vector_origin)
                     body.CurAppearance.AColor = Color( color[1] * 255,color[2] * 255,color[3] * 255 )
                     ply:SetPlayerColor(color)
                     hg.Appearance.ForceApplyAppearance( ply, body.CurAppearance )
-                    ply:SetModel(body:GetModel())
+                    if canUseModel then ply:SetModel(model) end
                 else
                     -- prevent funny submaterial glitch
                     local Appearance = ply.CurAppearance or hg.Appearance.GetRandomAppearance()
@@ -681,7 +683,7 @@ local function Respawn(ply,body)
 						table.insert(bgs, body:GetBodygroup( k - 1 ))
 					end
 					ply:SetBodyGroups(table.concat(bgs))
-                    ply:SetModel(body:GetModel())
+                    if canUseModel then ply:SetModel(model) end
                     ply:SetSubMaterial()
                     ply:SetPlayerColor(ply:GetNWVector("PlayerColor", vector_origin))
                 end

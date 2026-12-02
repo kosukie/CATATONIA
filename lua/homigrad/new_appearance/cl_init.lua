@@ -26,13 +26,20 @@ function hg.Appearance.GetAppearanceList()
 end
 
 -- Send from client...
+local function LoadSelectedAppearance()
+    local appearance, reason = hg.Appearance.LoadAppearanceFile(hg.Appearance.SelectedAppearance:GetString())
+    if appearance and CatatoniaDossier and CatatoniaDossier.IsDavidModel(appearance.AModel)
+        and not file.Exists(CatatoniaDossier.DavidModel, "GAME") then return nil end
+    return appearance, reason
+end
+
 net.Receive("Get_Appearance", function()
 	local forced_random = hg.Appearance.ForcedRandom:GetBool()
     net.Start("Get_Appearance")
 		local tbl,reason
 
 		if not forced_random then
-			tbl,reason = hg.Appearance.LoadAppearanceFile(hg.Appearance.SelectedAppearance:GetString())
+		tbl,reason = LoadSelectedAppearance()
 		end
 		
         net.WriteTable(tbl and tbl or {})
@@ -48,7 +55,7 @@ local function OnlyGetAppearance()
 		local tbl,reason
 
 		if not forced_random then 
-			tbl,reason = hg.Appearance.LoadAppearanceFile(hg.Appearance.SelectedAppearance:GetString())
+		tbl,reason = LoadSelectedAppearance()
 		end
 
         net.WriteTable(tbl or {})

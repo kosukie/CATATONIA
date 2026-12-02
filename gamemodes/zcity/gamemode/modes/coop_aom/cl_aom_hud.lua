@@ -4,8 +4,9 @@ local nameFormat = CreateClientConVar("catatonia_aom_teammate_names", "2", true,
 local conditions, avatars = {}, {}
 local statusFont, nameFont, fallbackFont = "CatatoniaAoMStatus", "CatatoniaAoMName", "CatatoniaAoMNameFallback"
 local white, grey, dim = Color(241, 241, 241), Color(190, 190, 190), Color(145, 145, 145)
-local noticeColor = Color(241, 241, 241)
-local scale, noticeAlpha = 1, 0
+local keyIcon = Material("icon16/key.png", "smooth")
+local keyHalo = Color(105, 89, 49)
+local scale = 1
 local wasActive = false
 local monochrome = {
     ["$pp_colour_addr"] = 0, ["$pp_colour_addg"] = 0, ["$pp_colour_addb"] = 0,
@@ -39,29 +40,6 @@ gameevent.Listen("player_disconnect")
 hook.Add("player_disconnect", "CatatoniaAoMCoopHUD", function(event)
     conditions[event.userid] = nil
 end)
-
-local function DrawRunNotice(ply, margin)
-    local status = ply:GetNWString("CatatoniaAoMRunStatus", "")
-    if status == "" then return end
-
-    local spawnedAt = ply:GetNWFloat("CatatoniaAoMSpawnedAt", -math.huge)
-    local menuOpen = (IsValid(scoreBoardMenu) and scoreBoardMenu:IsVisible())
-        or (IsValid(MENUPANELHUYHUY) and MENUPANELHUYHUY:IsVisible())
-    local show = CurTime() < spawnedAt + 10 or menuOpen
-    noticeAlpha = math.Approach(noticeAlpha, show and 1 or 0, RealFrameTime() * (show and 5 or 1.4))
-    if noticeAlpha == 0 then return end
-
-    local message = status == "VALID" and "ACHIEVEMENT RUN: VALID" or ("ACHIEVEMENT RUN: INVALID  /  " .. status)
-    noticeColor.a = 218 * noticeAlpha * noticeAlpha * (3 - 2 * noticeAlpha)
-    surface.SetFont(statusFont)
-    local width, height = surface.GetTextSize(message)
-    local inset = Pixels(7)
-    surface.SetDrawColor(8, 8, 8, noticeColor.a * 0.78)
-    surface.DrawRect(margin, margin, width + inset * 2, height + inset)
-    hg.VGUI.DrawWONFrame(margin, margin, width + inset * 2, height + inset, noticeColor.a * 0.7)
-    draw.SimpleText(message, statusFont, margin + inset, margin + (height + inset) / 2,
-        noticeColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-end
 
 local function GetName(ply)
     local steam, character = ply:Nick(), ply:GetPlayerName()
@@ -113,7 +91,26 @@ local function DrawCard(ply, x, y, width, height, avatarRects)
     draw.SimpleText(condition, statusFont, textX, y + Pixels(27), color)
     draw.SimpleText("KEY ITEMS " .. items, statusFont, textX, y + Pixels(44), items > 0 and white or dim)
     render.SetScissorRect(0, 0, 0, 0, false)
+    if ply:Alive() and ply:GetNWBool("CatatoniaAoMDoorKey") then
+        local size = Pixels(16)
+        surface.SetMaterial(keyIcon)
+        surface.SetDrawColor(255, 255, 255, 230)
+        surface.DrawTexturedRect(x + width - padding - size, y + height - padding - size, size, size)
+    end
 end
+
+hook.Add("PreDrawHalos", "CatatoniaAoMKeyCarrier", function()
+    local round, viewer = CurrentRound(), LocalPlayer()
+    if not round or round.name ~= "aom_coop" or not IsValid(viewer) or viewer:Team() == TEAM_SPECTATOR then return end
+    local carriers = {}
+    for _, ply in player.Iterator() do
+        if ply == viewer or not ply:Alive() or ply:Team() == TEAM_SPECTATOR
+            or not ply:GetNWBool("CatatoniaAoMDoorKey") then continue end
+        local ragdoll = ply:GetNWEntity("FakeRagdoll")
+        carriers[#carriers + 1] = IsValid(ragdoll) and ragdoll or ply
+    end
+    if #carriers > 0 then halo.Add(carriers, keyHalo, 3, 3, 1, true, true) end
+end)
 
 local function DesaturateAvatars(rects)
     if #rects == 0 then return end
@@ -148,7 +145,6 @@ hook.Add("HUDPaint", "CatatoniaAoMCoopHUD", function()
         if wasActive then
             for _, avatar in pairs(avatars) do avatar:Remove() end
             conditions, avatars = {}, {}
-            noticeAlpha = 0
         end
         wasActive = false
         return
@@ -157,7 +153,6 @@ hook.Add("HUDPaint", "CatatoniaAoMCoopHUD", function()
     if not GetConVar("cl_drawhud"):GetBool() then return end
 
     local margin = Pixels(14)
-    DrawRunNotice(ply, margin)
 
     local teammates, avatarRects = {}, {}
     for _, teammate in player.Iterator() do

@@ -342,6 +342,7 @@ local function SpawnSWAT(ply, swatPlayers)
 
 	ply:SetSuppressPickupNotices(false)
 	ply.noSound = false
+	if CatatoniaDossier then CatatoniaDossier.BeginDuty(ply) end
 end
 
 local function SpawnSniper(ply)
@@ -379,6 +380,7 @@ local function SpawnSniper(ply)
 
 	ply:SetSuppressPickupNotices(false)
 	ply.noSound = false
+	if CatatoniaDossier then CatatoniaDossier.BeginDuty(ply) end
 end
 
 

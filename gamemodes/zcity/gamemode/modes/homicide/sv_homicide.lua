@@ -1019,6 +1019,9 @@ function MODE:SpawnForce(teamtype, count)
         elseif teamtype == "nationalguard" then
             self:EquipNationalGuard(ply, spawned + 1)
         end
+        if CatatoniaDossier then
+            CatatoniaDossier.BeginDuty(ply)
+        end
 
         spawned = spawned + 1
     end

@@ -169,6 +169,11 @@ AppAddModel("Female 06", "models/zcity/f/female_06.mdl", true, {
 	hands = "distac/gloves/hands"
 })
 
+-- Keep the role reward out of the random appearance pool.
+local randomMaleModels = table.Copy(PlayerModels[1])
+if CatatoniaDossier then
+	AppAddModel(CatatoniaDossier.DavidName, CatatoniaDossier.DavidModel, false, {})
+end
 hg.Appearance.PlayerModels = PlayerModels
 hg.Appearance.FuckYouModels = {{}, {}}
 for name, tbl in pairs(hg.Appearance.PlayerModels[1]) do
@@ -437,7 +442,7 @@ hg.Appearance.SkeletonAppearanceTable = {
 function hg.Appearance.GetRandomAppearance()
 	local randomAppearance = table.Copy(hg.Appearance.SkeletonAppearanceTable)
 	local iSex = math.random(1, 2)
-	local tMdl, str = table.Random(PlayerModels[iSex])
+	local tMdl, str = table.Random(iSex == 1 and randomMaleModels or PlayerModels[2])
 	randomAppearance.AModel = str
 	_, str = table.Random(hg.Appearance.Clothes[iSex])
 	randomAppearance.AClothes = {

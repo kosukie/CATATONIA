@@ -86,6 +86,7 @@ if SERVER then
 		local entOwner = IsValid(owner.FakeRagdoll) and owner.FakeRagdoll or owner
 		entOwner:EmitSound(table.Random(rndsounds), 60, math.random(95, 105))
 		org.analgesiaAdd = math.min(org.analgesiaAdd + self.modeValues[1] * 0.3, 4)
+		if CatatoniaDossier then CatatoniaDossier.Count(org.owner, "medicine") end
 		owner:SelectWeapon("weapon_hands_sh")
 		self:Remove()
 		

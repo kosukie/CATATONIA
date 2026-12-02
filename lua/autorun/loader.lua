@@ -3,11 +3,11 @@ hg.Version = "Release 1.4.2"
 hg.GitHub_ReposOwner = "uzelezz123"
 hg.GitHub_ReposName = "Z-City" -- please add your real git fork!
 
-if SERVER then
-	resource.AddFile("resource/fonts/AoM.ttf")
-	resource.AddFile("resource/fonts/AoM_HUD.otf")
-	-- The same TrueType data with the extension expected by the font loader.
-	resource.AddFile("resource/fonts/AoM_HUD.ttf")
+if CLIENT then
+	hg.CatatoniaMenuFont = file.Exists("resource/fonts/AoM.ttf", "GAME")
+		and (system.IsLinux() and "AoM.ttf" or "JohnstempW04-Medium") or "Tahoma"
+	hg.CatatoniaHUDFont = file.Exists("resource/fonts/AoM_HUD.ttf", "GAME")
+		and (system.IsLinux() and "AoM_HUD.ttf" or "Neverwinter") or "Tahoma"
 end
 
 local hg_loadcontent = CreateConVar("hg_loadcontent", 1, {FCVAR_ARCHIVE, FCVAR_NOTIFY, FCVAR_REPLICATED}, "Toggle loading content to clients using 'resource.AddWorkshop' (need server restart to apply)")

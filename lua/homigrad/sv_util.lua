@@ -805,11 +805,12 @@ function hgBlastDoors(blaster, pos, power, range, ignoreVisChecks) -- taken from
 			end
 
 			if proceed then
-				hgBlastThatDoor(door, (door:LocalToWorld(door:OBBCenter()) - pos):GetNormalized() * 1000)
+				hgBlastThatDoor(door, (door:LocalToWorld(door:OBBCenter()) - pos):GetNormalized() * 1000, blaster)
 			end
 		end
 		if door:GetClass() == "func_breakable_surf" then
-			door:Fire("Break")
+			if CatatoniaDossier then CatatoniaDossier.BreakableBlasted(door, blaster) end
+			door:Fire("Break", "", 0, blaster)
 		end
 	end
 end
@@ -832,7 +833,8 @@ function DoorIsOpen2( door )
 	end
 end
 
-function hgBlastThatDoor(ent, vel) -- taken from JMod
+function hgBlastThatDoor(ent, vel, attacker) -- taken from JMod
+	if CatatoniaDossier then CatatoniaDossier.DoorBroken(ent, attacker) end
 	local Moddel, Pozishun, Ayngul, Muteeriul, Skin = ent:GetModel(), ent:GetPos(), ent:GetAngles(), ent:GetMaterial(), ent:GetSkin()
 	sound.Play("Wood_Crate.Break", Pozishun, 60, 100)
 	sound.Play("Wood_Furniture.Break", Pozishun, 60, 100)

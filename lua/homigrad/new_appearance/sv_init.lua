@@ -44,9 +44,26 @@ local function CheckAttachments(ply,tbl)
     return tbl
 end
 
+local function ResolveModel(model)
+    local preset = APmodule.PlayerModels[1][model] or APmodule.PlayerModels[2][model] or model
+    return preset, istable(preset) and preset.mdl or preset
+end
+
+local function CanWearAppearance(ply, tbl)
+    if not istable(tbl) or not APmodule.AppearanceValidater(tbl) then return false end
+    local _, model = ResolveModel(tbl.AModel)
+    return not CatatoniaDossier or CatatoniaDossier.CanUseModel(ply, model)
+end
+
 local function ForceApplyAppearance(ply, tbl, noModelChange)
-    local tMdl = APmodule.PlayerModels[1][tbl.AModel] or APmodule.PlayerModels[2][tbl.AModel] or tbl.AModel
-    local mdl = istable(tMdl) and tMdl.mdl or tMdl
+    local tMdl, mdl = ResolveModel(tbl.AModel)
+    if CatatoniaDossier and not CatatoniaDossier.CanUseModel(ply, mdl) then
+        tbl = table.Copy(tbl)
+        tbl.AModel = APmodule.SkeletonAppearanceTable.AModel
+        tbl.AFacemap = "Default"
+        tbl.ABodygroups = {}
+        tMdl, mdl = ResolveModel(tbl.AModel)
+    end
     if mdl ~= ply:GetModel() and !noModelChange then
         ply:SetModel(mdl)
     end
@@ -105,6 +122,9 @@ local function ForceApplyAppearance(ply, tbl, noModelChange)
     end
 
     ply:SetNetVar("Accessories", tbl.AAttachments)
+    if CatatoniaDossier and ply:IsPlayer() then
+        ply:SetNWInt("CatatoniaAppearanceRevision", ply:GetNWInt("CatatoniaAppearanceRevision") + 1)
+    end
 
     ply.CurAppearance = {}
     table.CopyFromTo(tbl, ply.CurAppearance)
@@ -131,7 +151,7 @@ function ApplyAppearance(Client,tAppearance,bRandom,bResponeIsValid,bUseCahsed,b
         tAppearance = APmodule.GetRandomAppearance()
         tAppearance = Client.CachedAppearance or tAppearance
         --Client:ChatPrint(tAppearance.AModel)
-        if !APmodule.AppearanceValidater(tAppearance) then tAppearance = APmodule.GetRandomAppearance() end
+        if not CanWearAppearance(Client, tAppearance) then tAppearance = APmodule.GetRandomAppearance() end
         if bApplyRefreshed then Client.ApplyRefreshedAppearanceUntil = CurTime() + 3 end
         net.Start("OnlyGet_Appearance")
         net.Send(Client)
@@ -144,34 +164,44 @@ function ApplyAppearance(Client,tAppearance,bRandom,bResponeIsValid,bUseCahsed,b
         net.Start("Get_Appearance")
         net.Send(Client)
     return end
-    if !tWaitResponse[Client] then return end
-    if tWaitResponse[Client] > CurTime() then
+    local deadline = tWaitResponse[Client]
+    tWaitResponse[Client] = nil
+    if not deadline then return end
+    if CurTime() > deadline then
         ApplyAppearance(Client,nil,true)
     return end
 
     if !tAppearance then ApplyAppearance(Client,nil,true) return end
-    if !APmodule.AppearanceValidater(tAppearance) then ApplyAppearance(Client,nil,true) return end
+    if not CanWearAppearance(Client, tAppearance) then ApplyAppearance(Client,nil,true) return end
 
     WearAppearance(Client,tAppearance)
 end
 
 net.Receive("Get_Appearance",function(len,client)
+    if not tWaitResponse[client] then return end
     local tAppearance = net.ReadTable()
     local bRandom = net.ReadBool()
-    if !APmodule.AppearanceValidater(tAppearance) then bRandom = true end
-
-    ApplyAppearance(client,tAppearance, table.IsEmpty(tAppearance) and true or bRandom,true)
+    if not istable(tAppearance) or table.IsEmpty(tAppearance) or bRandom then
+        tWaitResponse[client] = nil
+        ApplyAppearance(client, nil, true)
+        return
+    end
+    ApplyAppearance(client, tAppearance, false, true)
 end)
 
 net.Receive("OnlyGet_Appearance",function(len,client)
     local tAppearance = net.ReadTable()
-    local bRandom = !tAppearance or table.IsEmpty(tAppearance)
+    local bRandom = not istable(tAppearance) or table.IsEmpty(tAppearance)
+    if not bRandom and not CanWearAppearance(client, tAppearance) then return end
     --client:ChatPrint(bRandom)
     client.CachedAppearance = bRandom and APmodule.GetRandomAppearance() or tAppearance
 
     local deadline = client.ApplyRefreshedAppearanceUntil
     client.ApplyRefreshedAppearanceUntil = nil
-    if deadline and CurTime() <= deadline and client:Alive() and APmodule.AppearanceValidater(client.CachedAppearance) then
+    local changeDavid = CatatoniaDossier and (client.PlayerClassName == "default" or client.PlayerClassName == "none"
+        or client.PlayerClassName == nil) and CatatoniaDossier.HasDavid(client)
+        and (client:GetModel() == CatatoniaDossier.DavidModel or client.CachedAppearance.AModel == CatatoniaDossier.DavidName)
+    if client:Alive() and ((deadline and CurTime() <= deadline) or changeDavid) and APmodule.AppearanceValidater(client.CachedAppearance) then
         WearAppearance(client, client.CachedAppearance)
     end
 end)

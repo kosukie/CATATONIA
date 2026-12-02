@@ -94,6 +94,7 @@ local function legs(org, bone, dmg, dmgInfo, key, boneindex, dir, hit, ricochet)
 	
 	if dmg >= 1 and (!dmgInfo:IsDamageType(DMG_CLUB+DMG_CRUSH+DMG_FALL) or math.random(3) != 1) then
 		org[key] = 1
+		if CatatoniaDossier then CatatoniaDossier.Injury(dmgInfo, org, "fractures") end
 
 		org.painadd = org.painadd + 55
 		org.owner:AddNaturalAdrenaline(1)
@@ -151,6 +152,7 @@ local function arms(org, bone, dmg, dmgInfo, key, boneindex, dir, hit, ricochet)
 	
 	if dmg >= 1 and (!dmgInfo:IsDamageType(DMG_CLUB+DMG_CRUSH+DMG_FALL) or math.random(3) != 1) then
 		org[key] = 1
+		if CatatoniaDossier then CatatoniaDossier.Injury(dmgInfo, org, "fractures") end
 
 		org.painadd = org.painadd + 55
 		org.owner:AddNaturalAdrenaline(1)
@@ -211,6 +213,7 @@ local function spine(org, bone, dmg, dmgInfo, number, boneindex, dir, hit, ricoc
 	end
 
 	if org[name] >= hg.organism[name2] and org.isPly then
+		if CatatoniaDossier then CatatoniaDossier.Injury(dmgInfo, org, "fractures") end
 		org.owner:EmitSound("bones/bone"..math.random(8)..".mp3", 75, 100, 1, CHAN_AUTO)
 		if org.owner:IsPlayer() then
 			org.owner:Notify(huyasd[name], true, name, 2)
@@ -257,7 +260,10 @@ input_list.jaw = function(org, bone, dmg, dmgInfo, boneindex, dir, hit, ricochet
 		org.shock = org.shock + dmg * 40
 		org.avgpain = org.avgpain + dmg * 30
 
-		if oldDmg != 1 then org.owner:EmitSound("bones/bone"..math.random(8)..".mp3", 75, 100, 1, CHAN_AUTO) end
+		if oldDmg != 1 then
+			org.owner:EmitSound("bones/bone"..math.random(8)..".mp3", 75, 100, 1, CHAN_AUTO)
+			if CatatoniaDossier then CatatoniaDossier.Injury(dmgInfo, org, "fractures") end
+		end
 	end
 
 	org.shock = org.shock + dmg * 3
@@ -298,6 +304,7 @@ input_list.skull = function(org, bone, dmg, dmgInfo, boneindex, dir, hit, ricoch
 	hg.AddHarmToAttacker(dmgInfo, (org.skull - oldDmg) * 4, "Skull bone damage harm")
 
 	if org.skull == 1 then
+		if oldDmg ~= 1 and CatatoniaDossier then CatatoniaDossier.Injury(dmgInfo, org, "fractures") end
 		org.shock = org.shock + dmg * 40
 		org.avgpain = org.avgpain + dmg * 30
 

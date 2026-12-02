@@ -231,6 +231,7 @@ function hg.organism.AddWound(ent, tr, bone, dmgInfo, dmgPos, dmgBlood, inputHol
 			local bonePos, boneAng = ent:GetBonePosition(bone)
 			
 			if not bonePos then return end
+			if i == 1 and CatatoniaDossier then CatatoniaDossier.Injury(dmgInfo, org, "bleeding") end
 
 			dmgPos = (i == 1 and inputHole[1] or outputHole[1]) or dmgPos
 			

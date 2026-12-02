@@ -23,6 +23,7 @@ net.Receive("ZC_PMS_Apply", function(len, ply)
 	local nick = net.ReadString()
 
 	if not isstring(mdl) or not string.StartsWith(mdl, "models/") or not string.EndsWith(mdl, ".mdl") then return end
+	if CatatoniaDossier and not CatatoniaDossier.CanUseModel(ply, mdl) then return end
 	if IsUselessModel(mdl) then return end
 	util.PrecacheModel(mdl)
 

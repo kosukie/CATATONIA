@@ -11,7 +11,7 @@ end
 
 local function CreateWatermarkFont()
 	surface.CreateFont("CatatoniaWatermark", {
-		font = system.IsLinux() and "AoM.ttf" or "JohnstempW04-Medium",
+		font = hg.CatatoniaMenuFont,
 		size = math.max(16, math.Round(ScrH() * 0.018)),
 	})
 end

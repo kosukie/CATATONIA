@@ -111,6 +111,7 @@ if SERVER then
 		entOwner:EmitSound("snd_jack_hmcd_needleprick.wav", 60, math.random(95, 105))
 
 		org.naloxoneadd = math.min(org.naloxoneadd + self.modeValues[1], 1)
+		if CatatoniaDossier then CatatoniaDossier.Count(org.owner, "medicine") end
 
 		self.modeValues[1] = 0
 		

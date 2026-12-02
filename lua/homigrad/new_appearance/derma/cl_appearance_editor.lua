@@ -257,7 +257,18 @@ local function CreateStyledAccessoryMenu(parent, title)
     return menu
 end
 
+local function CanSelectModel(model)
+    local preset = APmodule.PlayerModels[1][model] or APmodule.PlayerModels[2][model]
+    return not CatatoniaDossier or CatatoniaDossier.CanUseModel(LocalPlayer(), preset and preset.mdl or model)
+end
+
 function PANEL:SetAppearance(appearance)
+    if not CanSelectModel(appearance.AModel) then
+        appearance = table.Copy(appearance)
+        appearance.AModel = APmodule.SkeletonAppearanceTable.AModel
+        appearance.AFacemap = "Default"
+        appearance.ABodygroups = {}
+    end
     local color = appearance.AColor
     if not istable(color) or not isnumber(color.r) or not isnumber(color.g) or not isnumber(color.b) then
         appearance.AColor = table.Copy(APmodule.SkeletonAppearanceTable.AColor)
@@ -471,17 +482,15 @@ function PANEL:PostInit()
     modelSelector:Dock(FILL)
     modelSelector:SetContentAlignment(5)
     function modelSelector:OnSelect(i,str)
-        if main.AppearanceTable.AModel == str then return end
+        if main.AppearanceTable.AModel == str or not CanSelectModel(str) then return end
         main.AppearanceTable.AModel = str
         main.AppearanceTable.AFacemap = "Default"
     end
 
-    for k, v in SortedPairs(APmodule.PlayerModels[1]) do
-        modelSelector:AddChoice(k)
-    end
-
-    for k, v in SortedPairs(APmodule.PlayerModels[2]) do
-        modelSelector:AddChoice(k)
+    for _, models in ipairs(APmodule.PlayerModels) do
+        for name in SortedPairs(models) do
+            if CanSelectModel(name) then modelSelector:AddChoice(name) end
+        end
     end
 
     -- Main bottom container
@@ -647,7 +656,7 @@ function PANEL:PostInit()
                 if loadedPreset then
                     main:SetAppearance(loadedPreset)
                     NameEntry:SetText(loadedPreset.AName or "")
-                    modelSelector:SetText(loadedPreset.AModel or "Male 01")
+                    modelSelector:SetText(main.AppearanceTable.AModel)
                     presetNameEntry:SetText(presetName)
                     surface.PlaySound("buttons/button14.wav")
                     notification.AddLegacy("Preset '" .. presetName .. "' loaded!", NOTIFY_GENERIC, 3)

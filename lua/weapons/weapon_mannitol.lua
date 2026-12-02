@@ -87,6 +87,7 @@ if SERVER then
 		entOwner:EmitSound("snd_jack_hmcd_needleprick.wav", 60, math.random(95, 105))
 
 		org.mannitol = math.Approach(org.mannitol, 4, self.modeValues[1] * 2)
+		if CatatoniaDossier then CatatoniaDossier.Count(org.owner, "medicine") end
 		self.modeValues[1] = 0
 
 		if self.poisoned2 then

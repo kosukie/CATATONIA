@@ -1547,7 +1547,7 @@ function SWEP:AttackFront(special_attack, rand)
 
 		if clawClasses[owner.PlayerClassName] and hgIsDoor(Ent) then
 			if (Ent.Clawed or 0) > (isZomb and math.random(6, 12) or math.random(15, 30)) then
-				hgBlastThatDoor(Ent,self:GetOwner():GetAimVector() * 50 + self:GetOwner():GetVelocity())
+				hgBlastThatDoor(Ent,self:GetOwner():GetAimVector() * 50 + self:GetOwner():GetVelocity(), self:GetOwner())
 			else
 				sound.Play(vent[math.random(#vent)], HitPos, 90, math.random(90, 110), 1)
 				sound.Play("physics/wood/wood_crate_impact_hard" .. math.random(4) .. ".wav", HitPos, 90, math.random(90, 110), 1)

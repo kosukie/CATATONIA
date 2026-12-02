@@ -48,8 +48,8 @@ end
 
 local slotFont = "CatatoniaWeaponSlot"
 local nameFont = "CatatoniaWeaponName"
-local slotFontFamily = system.IsLinux() and "AoM_HUD.ttf" or "Neverwinter"
-local nameFontFamily = system.IsLinux() and "AoM.ttf" or "JohnstempW04-Medium"
+local slotFontFamily = hg.CatatoniaHUDFont
+local nameFontFamily = hg.CatatoniaMenuFont
 local cardBaseWidth, cardBaseHeight = 224, 108
 local iconMasks = {}
 local defaultIcon = Material("weapons/swep")

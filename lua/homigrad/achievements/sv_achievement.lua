@@ -3,28 +3,61 @@ hg.achievements.achievements_data = hg.achievements.achievements_data or {}
 hg.achievements.achievements_data.player_achievements = hg.achievements.achievements_data.player_achievements or {}
 hg.achievements.achievements_data.created_achevements = {}
 
+local function CountAoMEndings(endings)
+    local count = 0
+    for id = 0, 3 do
+        if bit.band(endings, bit.lshift(1, id)) ~= 0 then count = count + 1 end
+    end
+    return count
+end
+
+local function LoadAoMProgress(ply)
+    if not CatatoniaDossier or not IsValid(ply) then return end
+    local achievements = hg.achievements.GetPlayerAchievements(ply)
+    local endings = CatatoniaDossier.GetAoMEndings(ply)
+    if endings == 0 then
+        achievements.aom_shattered_mind = nil
+        achievements.aom_facing_the_nightmare = nil
+        return
+    end
+    local progress = achievements.aom_shattered_mind or {}
+    progress.endings = endings
+    progress.value = CountAoMEndings(endings)
+    achievements.aom_shattered_mind = progress
+    achievements.aom_facing_the_nightmare = achievements.aom_facing_the_nightmare or {}
+    achievements.aom_facing_the_nightmare.value = 1
+end
+
 local function updatePlayer(ply)
     local name = ply:Name()
 	local steamID64 = ply:SteamID64()
 
     if not hg.achievements.SqlActive then
         hg.achievements.achievements_data.player_achievements[steamID64] = {}
+        LoadAoMProgress(ply)
         return
     end 
+    LoadAoMProgress(ply)
 
 	local query = mysql:Select("hg_achievements")
 		query:Select("achievements")
 		query:Where("steamid", steamID64)
 		query:Callback(function(result)
+            if not IsValid(ply) then return end
             --print(result)
             --PrintTable(result)
-			if (IsValid(ply) and istable(result) and #result > 0 and result[1].achievements) then
+			if (istable(result) and #result > 0 and result[1].achievements) then
 				local updateQuery = mysql:Update("hg_achievements")
 					updateQuery:Update("steam_name", name)
 					updateQuery:Where("steamid", steamID64)
 				updateQuery:Execute()
 
-                hg.achievements.achievements_data.player_achievements[steamID64] = util.JSONToTable(result[1].achievements)
+                local saved = util.JSONToTable(result[1].achievements) or {}
+                local legacy = saved.aom_shattered_mind
+                if CatatoniaDossier and istable(legacy) then
+                    CatatoniaDossier.ImportLegacyAoMEndings(ply, legacy.endings)
+                end
+                hg.achievements.achievements_data.player_achievements[steamID64] = saved
 
                 --PrintTable(hg.achievements.achievements_data.player_achievements[steamID64])
 			else
@@ -36,6 +69,7 @@ local function updatePlayer(ply)
 
 				hg.achievements.achievements_data.player_achievements[steamID64] = {}
 			end
+            LoadAoMProgress(ply)
 		end)
 	query:Execute()
 end
@@ -159,21 +193,14 @@ function hg.achievements.AddPlayerAchievement(ply, key, val)
 end
 
 function hg.achievements.RecordAoMEnding(ply, ending)
-    local progress = hg.achievements.GetPlayerAchievement(ply, "aom_shattered_mind")
-    local endings = progress.endings or 0
-    local endingBit = bit.lshift(1, ending - 1)
-    if bit.band(endings, endingBit) ~= 0 then return false end
+    local endings = CatatoniaDossier and CatatoniaDossier.RecordAoMEnding(ply, ending)
+    if not endings then return false end
 
     if hg.achievements.GetPlayerAchievement(ply, "aom_facing_the_nightmare").value ~= 1 then
         hg.achievements.SetPlayerAchievement(ply, "aom_facing_the_nightmare", 1)
     end
 
-    local count = 0
-    endings = bit.bor(endings, endingBit)
-    for id = 0, 3 do
-        if bit.band(endings, bit.lshift(1, id)) ~= 0 then count = count + 1 end
-    end
-    hg.achievements.SetPlayerAchievement(ply, "aom_shattered_mind", count)
+    hg.achievements.SetPlayerAchievement(ply, "aom_shattered_mind", CountAoMEndings(endings))
     hg.achievements.GetPlayerAchievement(ply, "aom_shattered_mind").endings = endings
     hg.achievements.SaveToSQL(ply)
     return true
@@ -202,10 +229,10 @@ end)
     -- russian roulette
     hg.achievements.CreateAchievementType("deadlygambling",10,0,"Survive 10 games of Russian roulette in one life.","Deadly Gambling", nil, true)
     hg.achievements.CreateAchievementType("aom_facing_the_nightmare", 1, 0,
-        "Finish any AoM Coop ending in a full run from aom_hospital with cheats disabled.\neasier with friends...",
+        "Reach any ending in Afraid of Monsters Coop with cheats disabled.",
         "Facing the Nightmare")
     hg.achievements.CreateAchievementType("aom_shattered_mind", 4, 0,
-        "Finish all four Director's Cut endings in full AoM Coop runs from aom_hospital with cheats disabled.\neasier with friends...",
+        "Complete all four endings in Afraid of Monsters Coop with cheats disabled.",
         "Shattered Mind", nil, true)
     -- lobotomized kill
     hg.achievements.CreateAchievementType("lobotomygaming",1,0,"Kill the traitor while having brain damage","Hydrogen bomb vs Lobotomized patient", nil, false)

@@ -17,7 +17,7 @@ local function UpdateVoiceMetrics()
 
 	local fontSize = Scaled(18)
 	surface.CreateFont(voiceFont, {
-		font = system.IsLinux() and "AoM.ttf" or "JohnstempW04-Medium",
+		font = hg.CatatoniaMenuFont,
 		size = fontSize,
 		weight = 700,
 	})

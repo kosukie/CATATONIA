@@ -231,6 +231,7 @@ end)
 
 function SWARM:Psych(ply,time)
 	if(!ply:IsPlayer())then return end
+	if CatatoniaDossier and not ply.SWARM_PsychEnd then CatatoniaDossier.Count(ply, "psychosis") end
 	net.Start("SWARM(Psych)")
 		net.WriteUInt(time,4)
 	net.Send(ply)

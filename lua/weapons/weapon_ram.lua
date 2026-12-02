@@ -82,7 +82,7 @@ end
 
 function SWEP:PrimaryAttackAdd(ent,trace)
     if hgIsDoor(ent) and math.random(5) > 3 then
-        hgBlastThatDoor(ent,self:GetOwner():GetAimVector() * 50 + self:GetOwner():GetVelocity())
+        hgBlastThatDoor(ent,self:GetOwner():GetAimVector() * 50 + self:GetOwner():GetVelocity(), self:GetOwner())
     end
 
     local phys = ent:GetPhysicsObjectNum(trace.PhysicsBone)

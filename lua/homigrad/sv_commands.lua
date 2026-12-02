@@ -218,6 +218,7 @@ if SERVER then
 		local plya = #args > 1 and args[1] or ply:Name()
 		local mdl = #args > 1 and args[2] or args[1]
 
+		if CatatoniaDossier and CatatoniaDossier.IsDavidModel(mdl) and not CatatoniaDossier.HasDavidContent() then return end
 		for i, ply2 in pairs(player.GetListByName(plya)) do
 			if ply2:Alive() then
 				local Appearance = ply2.CurAppearance or hg.Appearance.GetRandomAppearance()

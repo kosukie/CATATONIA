@@ -201,7 +201,7 @@ function PLAYER:LegAttack()
                         end
 
                         if ent.HP <= 0 then
-                            hgBlastThatDoor(ent, normal * 125)
+                            hgBlastThatDoor(ent, normal * 125, self)
                         end
                     end
                 end
