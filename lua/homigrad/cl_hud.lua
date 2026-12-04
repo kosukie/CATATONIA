@@ -459,10 +459,8 @@ end
 hg.CreateRadialMenu = CreateRadialMenu
 hg.PressRadialMenu = PressRadialMenu
 
-local firstTime = true
 local firstTime2 = true
 local firstTime3 = true
-local firstTime4 = true
 local firstTime5 = true
 local firstTime6 = true
 
@@ -478,25 +476,23 @@ hook.Add("HG_OnOtrub", "resetshit", function(ply)
 	end
 end)
 
-hook.Add( "PlayerBindPress", "PlayerBindPressExample2huy", function( ply, bind, pressed )
-	if string.find(bind, "+menu") then
-
-		if (lply.organism and lply.organism.otrub) then
-			return (bind == "+menu") or nil
-		end
-
-		if (bind == "+menu") then
-			if pressed and !IsValid(MENUPANELHUYHUY) then
-				CreateRadialMenu()
-			else
-				PressRadialMenu(1)
-			end
-		else
-			if lply:IsAdmin() then return end
-		end
-
+hook.Add("PlayerBindPress", "PlayerBindPressExample2huy", function(ply, bind, pressed)
+	if bind ~= "+menu" and bind ~= "+menu_context" then return end
+	if not IsValid(ply) then return end
+	if bind == "+menu_context" then
+		if ply:IsAdmin() or (ply.organism and ply.organism.otrub) then return end
 		return true
 	end
+
+	if ply.organism and ply.organism.otrub then return true end
+
+	if pressed and not IsValid(MENUPANELHUYHUY) then
+		CreateRadialMenu()
+	else
+		PressRadialMenu(1)
+	end
+
+	return true
 end)
 
 hook.Add("Think", "hg-radial-menu", function()
@@ -510,22 +506,6 @@ hook.Add("Think", "hg-radial-menu", function()
 		return
 	end
 	
-	if (engine.ActiveGamemode() ~= "sandbox" and input.IsKeyDown(KEY_Q)) or (engine.ActiveGamemode() == "sandbox" and input.IsKeyDown(KEY_C)) then
-		if firstTime then
-			firstTime = false
-			--CreateRadialMenu()
-		end
-
-		firstTime4 = true
-	else
-		if firstTime4 then
-			firstTime4 = false
-			--PressRadialMenu()
-		end
-
-		firstTime = true
-	end
-
 	if input.IsMouseDown(MOUSE_LEFT) then
 		if firstTime2 then
 			firstTime2 = false

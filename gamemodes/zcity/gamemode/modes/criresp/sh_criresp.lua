@@ -39,6 +39,7 @@ MODE.SWATPrimaries = {
 	{name = "P90", wep = "weapon_p90", atts = {"holo16"}},
 	{name = "MP7 Holo", wep = "weapon_mp7", atts = {"holo14"}},
 	{name = "M4A1 Suppressed", wep = "weapon_m4a1", atts = {"optic2", "grip3", "supressor7"}},
+	{name = "HK G36E", wep = "weapon_g36e", atts = {}, magazine = "ent_g36e_mag"},
 }
 
 MODE.SWATGear = {

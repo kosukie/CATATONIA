@@ -207,6 +207,7 @@ local tblweps = {
 		"weapon_p22",
 		"weapon_revolver2",
 		"weapon_hk_usp",
+		"weapon_p228",
 		"weapon_cz75",
 		"weapon_makarov", --;; стреляю хорошо
 		"weapon_m45",
@@ -246,7 +247,11 @@ local function GiveSuspect(ply)
 
 	local gun = ply:Give(tblweps[1][math.random(#tblweps[1])])
 	if IsValid(gun) and gun.GetMaxClip1 then
-		ply:GiveAmmo(gun:GetMaxClip1() * 3, gun:GetPrimaryAmmoType(), true)
+		if gun.GiveLoadoutMagazines then
+			gun:GiveLoadoutMagazines(ply, 3)
+		else
+			ply:GiveAmmo(gun:GetMaxClip1() * 3, gun:GetPrimaryAmmoType(), true)
+		end
 	else
 		print("WTH???")
 	end
@@ -291,7 +296,16 @@ local function SpawnSWAT(ply, swatPlayers)
 	local gun = ply:Give(primary.wep)
 	if IsValid(gun) and gun.GetMaxClip1 then
 		hg.AddAttachmentForce(ply, gun, primary.atts)
-		ply:GiveAmmo(gun:GetMaxClip1() * 6, gun:GetPrimaryAmmoType(), true)
+		local reserve = gun:GetMaxClip1() * 6
+		if primary.magazine then
+			local magazine = ents.Create(primary.magazine)
+			if IsValid(magazine) then
+				magazine:SetPos(ply:GetPos() + Vector(0, 0, 12))
+				magazine:Spawn()
+				reserve = reserve - magazine.AmmoCount
+			end
+		end
+		ply:GiveAmmo(reserve, gun:GetPrimaryAmmoType(), true)
 	else
 		print("WTH???")
 	end

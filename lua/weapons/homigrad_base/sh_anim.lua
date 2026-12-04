@@ -515,6 +515,7 @@ function SWEP:Step_Inspect(time)
 	if self.inspect == nil or self.reload ~= nil then return end
 	if self:KeyDown(IN_RELOAD) or self:KeyDown(IN_ATTACK) or self:KeyDown(IN_ATTACK2) then
 		self.inspect = nil
+		if hg.weaponPoser then hg.weaponPoser.CancelKeyframePlayback(self, "inspect") end
 	end
 
 	local time2 = self.inspect
@@ -522,6 +523,7 @@ function SWEP:Step_Inspect(time)
 	if time2 and time2 < time then
 		self.inspect = nil
 	end
+	if time2 and hg.weaponPoser and hg.weaponPoser.AdvanceKeyframePlayback(self, "inspect", time) then return end
 
 	if time2 then
 		local part = 1 - (time2 - time) / 5
@@ -548,7 +550,7 @@ SWEP.InspectAnimWepAng = {
 	Angle(0,0,0)
 }
 
-function SWEP:AnimationInspect(time)
+function SWEP:AnimationInspect(time, preview)
 	local wep = self--weapons.Get( self:GetClass() )
 	
 	local anims = wep.InspectAnimLH
@@ -588,7 +590,7 @@ function SWEP:AnimationInspect(time)
 
 	self.angvel:Add((self.WepAngOffset-oldang)/75)
 	self.angvel = self.angvel * 0.99
-	if CLIENT and self:GetOwner() == LocalPlayer() then
+	if CLIENT and not preview and self:GetOwner() == LocalPlayer() then
 		local addang = self.WepAngOffset / 600
 		addang[3] = addang[1]
 		ViewPunch2(addang)

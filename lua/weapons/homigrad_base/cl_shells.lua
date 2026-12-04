@@ -142,26 +142,19 @@ end
 
 local vec = Vector(1.3,0.2,4.5)
 local lpos, lang = Vector(-5,0,0), Angle(0,0,0)
-local lpos2, lang2 = Vector(0,5,0), Angle(0,0,0)
-function hg.CreateMag( self, vel, bodygroups, bDontChangePhys )
+local lpos2 = Vector(0,5,0)
+function hg.CreateMag( self, vel, bodygroups, bDontChangePhys, posedPos, posedAng )
 	if not IsValid(self) then return end
 	if not IsValid(self:GetWM()) then return end
 	local owner = self:GetOwner()
 	if not IsValid(owner) then return end
 	
-	local bone = isnumber(self.FakeMagDropBone) and self.FakeMagDropBone or self:GetWM():LookupBone(self.FakeMagDropBone or "Magazine") or self:GetWM():LookupBone("ValveBiped.Bip01_L_Hand")
-	if not bone then return end
-	local matrix = self:GetWM():GetBoneMatrix(bone)
-	
-
-	if not matrix then return end
+	local pos, ang, _, _, bone = self:GetMagazinePose()
+	if not bone and not posedPos then return end
+	pos, ang = posedPos or pos, posedAng or ang
 	local lpos, lang = self.lmagpos or lpos, self.lmagang or lang
-	local lpos2, lang2 = self.lmagpos2 or lpos2, self.lmagang2 or lang2
-	local pos = matrix:GetTranslation()
-	local ang = matrix:GetAngles()
-	local pos, ang = LocalToWorld(lpos2, lang2, pos, ang)
-	ang:RotateAroundAxis(ang:Up(),-90)
 	local ent = ClientsideModel(self.MagModel or "models/weapons/upgrades/w_magazine_m1a1_30.mdl")
+	if not IsValid(ent) then return end
 	hg_shelles[#hg_shelles+1] = ent
 	ent.RenderOverride = function(self)
 		if (LocalPlayer():EyePos() - self:GetPos()):LengthSqr() < 512*512 then -- так быстрее
@@ -206,7 +199,7 @@ function hg.CreateMag( self, vel, bodygroups, bDontChangePhys )
 	ent:SetSolid(SOLID_VPHYSICS) 
 	ent:SetCollisionGroup(COLLISION_GROUP_WEAPON)
 	if not bDontChangePhys then
-		ent:SetRenderBounds( -Vector(1,1,1), Vector(1,1,1), lpos2 )
+		ent:SetRenderBounds( -Vector(1,1,1), Vector(1,1,1), self.MagPos or self.lmagpos2 or lpos2 )
 	end
 	local phys = ent:GetPhysicsObject()
 

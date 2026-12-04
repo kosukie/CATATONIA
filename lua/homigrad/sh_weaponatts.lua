@@ -581,13 +581,21 @@ hg.attachments.sight = {
 
 			self.modelAtt["addholo"] = IsValid(self.modelAtt["addholo"]) and self.modelAtt["addholo"] or ClientsideModel(hg.attachments.sight["optic8"].holomodel)
 			local addholo = self.modelAtt["addholo"]
-
-			addholo:DrawModel()
+			if not IsValid(addholo) then return end
+			local inf = hg.attachments.sight["optic8"]
+			local pos, ang = LocalToWorld(inf.addholovec, inf.addholoang, model:GetPos(), model:GetAngles())
+			addholo:SetRenderOrigin(pos)
+			addholo:SetRenderAngles(ang)
+			addholo:SetModelScale(1.2)
+			addholo:SetupBones()
 			addholo:SetNoDraw(model:GetNoDraw())
+			addholo:DrawModel()
 
 			local model2 = addholo.model
 			if not IsValid(model2) then
 				model2 = ClientsideModel(hg.attachments.sight["optic8"].holomodel)
+				if not IsValid(model2) then return end
+				model2:SetNoDraw(true)
 				addholo.model = model2
 				
 				self.holomodels = self.holomodels or {}
@@ -606,6 +614,10 @@ hg.attachments.sight = {
 				end)
 	
 			end
+			model2:SetRenderOrigin(pos)
+			model2:SetRenderAngles(ang)
+			model2:SetModelScale(1.2)
+			model2:SetupBones()
 			if not addholo.submat then
 				addholo:SetSubMaterial(0,"null")
 				addholo:SetSubMaterial(1,"white")
@@ -646,25 +658,6 @@ hg.attachments.sight = {
 			return pos
 		end,
 
-		transformFunction = function(self,model,pos,ang) -- in transformfunction
-			if not IsValid(self) then return end
-			self.modelAtt["addholo"] = self.modelAtt["addholo"] or ClientsideModel(hg.attachments.sight["optic8"].holomodel)
-			local addholo = self.modelAtt["addholo"]
-			local inf = hg.attachments.sight["optic8"]
-			local pos,ang = LocalToWorld(inf.addholovec,inf.addholoang,pos,ang)
-			if not IsValid(addholo) then return end
-			addholo:SetRenderOrigin(pos)
-			addholo:SetRenderAngles(ang)
-			addholo:SetModelScale(1.2)
-			addholo:SetupBones()
-
-			if IsValid(addholo.model) then
-				addholo.model:SetRenderOrigin(pos)
-				addholo.model:SetRenderAngles(ang)
-				addholo.model:SetModelScale(1.2)
-				addholo.model:SetupBones()
-			end
-		end,
 		valid = true,
 	},
 	["optic9"] = {

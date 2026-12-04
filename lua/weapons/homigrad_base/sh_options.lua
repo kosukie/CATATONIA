@@ -166,18 +166,33 @@ if SERVER then
 	concommand.Add("hg_inspect", function(ply, cmd, args)
 		local gun = ply:GetActiveWeapon()
 		if not IsValid(gun) or not gun or not gun.AllowedInspect then return end
-		gun.inspect = CurTime() + 5
+		local poser = hg.weaponPoser
+		local clip = poser and poser.GetAnimation(gun, "inspect")
+		if clip and (gun.reload or gun.deploy) then return end
+		local started = CurTime()
+		local duration = clip and clip.durationFrames / poser.animationFPS or 5
+		gun.inspect = started + duration
+		if clip then poser.StartKeyframePlayback(gun, "inspect", started, duration) end
 		net.Start("hg_viewgun")
 		net.WriteEntity(gun)
 		net.WriteFloat(gun.inspect)
+		net.WriteBool(clip ~= nil)
 		net.Broadcast()
 	end)
 else
 	net.Receive("hg_viewgun", function() 
 		local ent = net.ReadEntity()
 		local time = net.ReadFloat()
+		local animated = net.ReadBool()
+		if not IsValid(ent) then return end
 		ent.inspect = time
 		ent.hudinspect = time
+		local poser = hg.weaponPoser
+		local clip = animated and poser and poser.GetAnimation(ent, "inspect")
+		if clip then
+			local duration = clip.durationFrames / poser.animationFPS
+			poser.StartKeyframePlayback(ent, "inspect", time - duration, duration)
+		end
 	end)
 end
 

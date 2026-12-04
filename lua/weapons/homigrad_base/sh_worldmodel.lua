@@ -167,7 +167,7 @@ function SWEP:PosAngChanges(ply, desiredPos, desiredAng, bNoAdditional, closeani
 	self.setlhik = !self:IsPistolHoldType() or !ply.suiciding
 	self.setlhik = !self:IsResting() and (not (ply.posture == 7 or ply.posture == 8 or ( (self:IsPistolHoldType() or self.CanEpicRun) and self:IsSprinting() and !(ply.organism and ply.organism.rarmamputated) ) or (self:IsPistolHoldType() and ply.posture == 9) or (self:IsPistolHoldType() and ply.suiciding) ) or self.reload and self.setlhik or false)
 	self.setlhik = !(self:IsPistolHoldType() and (self:GetButtstockAttack() - CurTime() > -0.5)) and self.setlhik
-	if self.OneHanded and not self.reload then
+	if self.OneHanded and not self.reload and not (self.PoserHands and hg.weaponPoser and hg.weaponPoser.HasLeftHandPose(self)) then
 		self.setlhik = false
 	end
 	
@@ -248,7 +248,8 @@ function SWEP:PosAngChanges(ply, desiredPos, desiredAng, bNoAdditional, closeani
 
         local lpos, lang = self:RestedAnim(localPos + back, localAng, dtime)
 
-        desiredPos = LocalToWorld(LerpVector(self.restlerp, vector_origin, -self.RestPosition - self.WorldPos) + lpos, lang, LerpVector(self.restlerp, desiredPos, restpos), desiredAng)
+        local worldOffset = self.PoserHands and Vector(unpack(self.PoserHands.referencePos)) or self.WorldPos
+        desiredPos = LocalToWorld(LerpVector(self.restlerp, vector_origin, -self.RestPosition - worldOffset) + lpos, lang, LerpVector(self.restlerp, desiredPos, restpos), desiredAng)
     end
 
 	local x,y,z = hg.GunPositions[ply] and hg.GunPositions[ply][1], hg.GunPositions[ply] and hg.GunPositions[ply][2], hg.GunPositions[ply] and hg.GunPositions[ply][3]
@@ -299,6 +300,78 @@ local lpos2, lang2 = Vector(0,5,0), Angle(0,0,0)
 local reloadlerp = 0
 SWEP.GetDebug = false
 
+function SWEP:GetMagazinePose(localPos, localAng)
+	local model = self:GetWM()
+	if not IsValid(model) then return end
+	local bone = self.PoserMagazineBone or self.FakeMagDropBone
+	if not isnumber(bone) then
+		bone = model:LookupBone(bone or "Magazine") or model:LookupBone("magazine")
+			or model:LookupBone("mag") or model:LookupBone("ValveBiped.Bip01_L_Hand")
+	end
+	local matrix = bone and model:GetBoneMatrix(bone)
+	local basePos = matrix and matrix:GetTranslation() or model:GetPos()
+	local baseAng = matrix and matrix:GetAngles() or model:GetAngles()
+	local pos, ang = LocalToWorld(localPos or self.MagPos or self.lmagpos2 or lpos2,
+		localAng or self.MagAng or self.lmagang2 or lang2, basePos, baseAng)
+	ang:RotateAroundAxis(ang:Up(), -90)
+	return pos, ang, basePos, baseAng, matrix and bone
+end
+
+function SWEP:GetPosedMagazineMatrix(matrix)
+	local oldPos, oldAng = self.lmagpos2 or lpos2, self.lmagang2 or lang2
+	local pos, ang = self.MagPos or oldPos, self.MagAng or oldAng
+	if pos == oldPos and ang == oldAng then return matrix end
+	local original, edited = Matrix(), Matrix()
+	original:SetTranslation(oldPos)
+	original:SetAngles(oldAng)
+	edited:SetTranslation(pos)
+	edited:SetAngles(ang)
+	return matrix * edited * original:GetInverse()
+end
+
+function SWEP:GetImportedMagazineOffset(model, target)
+	local bone = self:GetPoserMagazineBone(model)
+	local idle = bone and model:GetBoneMatrix(bone)
+	local inverse = idle and idle:GetInverse()
+	if not inverse then return end
+	local original = Matrix()
+	original:SetTranslation(self.lmagpos2 or lpos2)
+	original:SetAngles(self.lmagang2 or lang2)
+	local offset = inverse * target * original
+	return offset:GetTranslation(), offset:GetAngles()
+end
+
+function SWEP:GetPoserMagazineBone(model)
+	local _, _, _, _, anchor = self:GetMagazinePose()
+	local function isMagazine(index)
+		if not isnumber(index) or index < 0 or index >= model:GetBoneCount() then return false end
+		local name = model:GetBoneName(index):lower()
+		return name:find("mag", 1, true) and not name:find("release", 1, true)
+	end
+	return self.PoserMagazineBone and anchor or (isMagazine(anchor) and anchor or (isMagazine(self.MagIndex) and self.MagIndex))
+end
+
+local function poseMagazineBone(wep, model)
+	local playback = wep.CatPoserKeyframe
+	if not (wep.MagPos or wep.MagAng or playback) then return end
+	local bone = wep:GetPoserMagazineBone(model)
+	if not bone then return end
+	local original = model:GetBoneMatrix(bone)
+	if not original then return end
+	local posed
+	if playback and playback.magHidden then
+		posed = Matrix(original)
+		posed:SetScale(vector_origin)
+	else
+		posed = wep:GetPosedMagazineMatrix(original)
+	end
+	if posed == original then return end
+	local originals = {[bone] = original}
+	for _, child in ipairs(hg.get_children(model, bone)) do originals[child] = model:GetBoneMatrix(child) end
+	hg.bone_apply_matrix(model, bone, posed)
+	return originals
+end
+
 local function ApplyStockBodygroup(wep, model)
 	local stock = wep.FoldingStock
 	if not stock or not IsValid(model) then return end
@@ -309,7 +382,7 @@ local function ApplyStockBodygroup(wep, model)
 	end
 end
 
-local function DrawWorldModel(self, force)
+local function drawWorldModel(self, force, character, bonesReady)
 	if RENDERING_SCOPE == self then return end
 	if not IsValid(self) or not self.WorldModel_Transform then return end
 	local owner = self:GetOwner()
@@ -324,7 +397,14 @@ local function DrawWorldModel(self, force)
 
 	local willdraw = false
 	
-	local localdraw = (self:IsLocal2() and (owner:GetActiveWeapon() == self) and !owner:InVehicle()) and not force
+	local preview = self.CatPoserPreview
+	local playback = self.CatPoserKeyframe
+	local lockWeight = self.CatPoserWeaponLockWeight or (self.PoserHands and self.PoserHands.lockWeapon and 1 or 0)
+	local lockWeapon = lockWeight > 0 and IsValid(character) and owner:IsPlayer() and owner:GetActiveWeapon() == self
+		and not (preview and preview.importAnchor)
+	local localdraw = (self:IsLocal2() and (owner:GetActiveWeapon() == self) and !owner:InVehicle())
+		and not force and not preview and not playback and not lockWeapon
+	local handsSolved
 	
 	if not owner:IsNPC() then self:DrawPost() end
 	//self.worldModel:SetRenderOrigin(self:GetPos())
@@ -346,7 +426,7 @@ local function DrawWorldModel(self, force)
 		elseif owner:IsNPC() or (owner.GetActiveWeapon and owner:GetActiveWeapon() == self) then
 			self:WorldModel_Transform()
 			
-			if self.deploy then
+			if self.deploy and not playback then
 				self:WorldModel_Transform_Holstered()
 			end
 			willdraw = true
@@ -366,7 +446,7 @@ local function DrawWorldModel(self, force)
 		-- The camera, third-person render and dropped SWEP all draw this model.
 		ApplyStockBodygroup(self, self.worldModel)
 		if self:ShouldUseFakeModel() then
-			if self:IsLocal2() then
+			if self:IsLocal2() and not preview and not playback then
 				local WorldModel = self.worldModel
 				if not IsValid(WorldModel) then return end
 				--[[reloadlerp = Lerp(FrameTime() * 3, reloadlerp, self.reload == nil and 0 or 2)
@@ -389,20 +469,33 @@ local function DrawWorldModel(self, force)
 				end
 			end
 			
-			if self.seq then self:GetWM():SetSequence(self.seq) end
-			local timing
-			if not self.cycling then
-				timing = (1 - math.Clamp((self.animtime - CurTime()) / self.animspeed, 0, 1))
-				timing = self.reverseanim and (1 - timing) or timing
-				self.worldModel:SetCycle(timing)
-
-				if self.callback and timing == ((not self.reverseanim) and 1 or 0) then
-					self.callback(self)
-					self.callback = nil
+			if preview and preview.liveIdle then
+				hg.weaponPoser.SetAnimationIdleSequence(self, self.worldModel, true)
+			elseif preview then
+				if preview.sequence then
+					self.worldModel:SetSequence(preview.sequence)
+					self.worldModel:SetCycle(preview.cycle)
+					self.worldModel:InvalidateBoneCache()
 				end
+			elseif playback then
+				local poser = hg.weaponPoser
+				poser.SetAnimationIdleSequence(self, self.worldModel, true)
 			else
-				timing = ((CurTime() - (self.animtime - self.animspeed)) % self.animspeed) / self.animspeed
-				self.worldModel:SetCycle(timing)
+				if self.seq then self:GetWM():SetSequence(self.seq) end
+				local timing
+				if not self.cycling then
+					timing = (1 - math.Clamp((self.animtime - CurTime()) / self.animspeed, 0, 1))
+					timing = self.reverseanim and (1 - timing) or timing
+					self.worldModel:SetCycle(timing)
+
+					if self.callback and timing == ((not self.reverseanim) and 1 or 0) then
+						self.callback(self)
+						self.callback = nil
+					end
+				else
+					timing = ((CurTime() - (self.animtime - self.animspeed)) % self.animspeed) / self.animspeed
+					self.worldModel:SetCycle(timing)
+				end
 			end
 		end
 		
@@ -413,14 +506,9 @@ local function DrawWorldModel(self, force)
 		SWEP.lmagpos2 = Vector(0,0,0)
 		SWEP.lmagang2 = Angle(0,0,0)*/
 		if self.GetDebug and LocalPlayer():IsSuperAdmin() and self:ShouldUseFakeModel() and IsValid(self:GetWM()) then
-			local matrix = self:GetWM():GetBoneMatrix(isnumber(self.FakeMagDropBone) and self.FakeMagDropBone or self:GetWM():LookupBone(self.FakeMagDropBone or "Magazine") or self:GetWM():LookupBone("ValveBiped.Bip01_L_Hand"))
-			if matrix then
+			local pos, ang, _, _, bone = self:GetMagazinePose()
+			if bone then
 				local lpos, lang = self.lmagpos or lpos, self.lmagang or lang
-				local lpos2, lang2 = self.lmagpos2 or lpos2, self.lmagang2 or lang2
-				local pos = matrix:GetTranslation()
-				local ang = matrix:GetAngles()
-				local pos, ang = LocalToWorld(lpos2, lang2, pos, ang)
-				ang:RotateAroundAxis(ang:Up(),-90)
 
 				local invmat = Matrix()
 				invmat:SetTranslation(lpos)
@@ -451,8 +539,26 @@ local function DrawWorldModel(self, force)
 			if IsValid(self.OwOmodel) then self.OwOmodel:Remove() end
 		end
 		--hg.StartCaptureRender()
+		if preview and preview.captureAnimation then self.worldModel:InvalidateBoneCache() end
 		self.worldModel:SetupBones()
-		self.worldModel:DrawModel()
+		if lockWeapon then
+			handsSolved = hg.weaponPoser.ApplyWeaponRightHandLock(self, self.worldModel, character, owner, bonesReady)
+		end
+		if playback then hg.weaponPoser.DrawAnimationMagazine(self, self.worldModel, playback) end
+		if self.DrawWorldModelGeometry then
+			self:DrawWorldModelGeometry(self.worldModel)
+		else
+			local originalMagazine = poseMagazineBone(self, self.worldModel)
+			if preview and preview.captureAnimation then
+				local bone = self:GetPoserMagazineBone(self.worldModel)
+				local matrix = bone and self.worldModel:GetBoneMatrix(bone)
+				preview.magazineMatrix = matrix and Matrix(matrix)
+			end
+			self.worldModel:DrawModel()
+			if originalMagazine then
+				for bone, matrix in pairs(originalMagazine) do self.worldModel:SetBoneMatrix(bone, matrix) end
+			end
+		end
 		
 		if self.GetDebug and LocalPlayer():IsSuperAdmin() and self:ShouldUseFakeModel() and IsValid(self:GetWM()) then
 			self:DrawModel()
@@ -474,6 +580,17 @@ local function DrawWorldModel(self, force)
 
 		--hg.DrawCaptured()
 	end
+	return handsSolved
+end
+
+local function DrawWorldModel(self, force, character, bonesReady)
+	local poser = hg.weaponPoser
+	if poser and poser.WithAnimatedWeapon then
+		local handsSolved
+		poser.WithAnimatedWeapon(self, function() handsSolved = drawWorldModel(self, force, character, bonesReady) end)
+		return handsSolved
+	end
+	return drawWorldModel(self, force, character, bonesReady)
 end
 
 hg.DrawWorldModel = DrawWorldModel
@@ -651,11 +768,32 @@ function SWEP:WorldModel_Transform(bNoApply, bNoAdditional, model)
 		--desiredPos = LerpVector(self.fuckhands, oldPos, self.lastTpikPos or desiredPos)
 		--desiredAng = LerpAngle(self.fuckhands, oldAng, self.lastTpikAng or desiredAng)
 
+		local preview = self.CatPoserPreview
+		if preview then
+			if preview.importAnchor then desiredPos, desiredAng = unpack(preview.importAnchor) end
+			local frozen = preview.frozenCharacter
+			if frozen then
+				local origin = owner:GetPos()
+				if not frozen.weaponPos and not bNoApply then
+					frozen.weaponPos, frozen.weaponAng = desiredPos - origin, Angle(desiredAng)
+				end
+				if frozen.weaponPos then desiredPos, desiredAng = origin + frozen.weaponPos, frozen.weaponAng end
+			end
+			desiredPos, desiredAng = LocalToWorld(preview.kickPos, self.WepAngOffset, desiredPos, desiredAng)
+		end
 		local newPos, newAng = LocalToWorld(self.WorldPos, self.WorldAng + (self.WorldAng2 or angle_zero), desiredPos, desiredAng)
 		newAng:RotateAroundAxis(newAng:Forward(), 180)
 		
 		if self:ShouldUseFakeModel() then
 			newPos, newAng = LocalToWorld(self.FakePos, self.FakeAng, newPos, newAng)
+		end
+		if self.CatPoserLeftIK ~= nil then
+			self.setlhik = self.CatPoserLeftIK > 0
+		elseif self.PoserHands and self.PoserHands.leftIK ~= nil then
+			self.setlhik = self.PoserHands.leftIK
+		end
+		if self.reload and not self.CatPoserKeyframe and self.ApplyReloadModelPose then
+			newPos, newAng = self:ApplyReloadModelPose(newPos, newAng, model)
 		end
 		
 		if bNoApply then
@@ -857,12 +995,13 @@ function SWEP:DrawWorldModel()
 end
 
 --hook.Add("PostDrawPlayerRagdoll", "huyCock", function(ent,owner)
-function hg.RenderWeapons(ent, owner)
+function hg.RenderWeapons(ent, owner, bonesReady)
 	local wep = owner.GetActiveWeapon and owner:GetActiveWeapon()
 	local inv = owner:GetNetVar("Inventory") or ent.PredictedInventory
+	local handsSolved
 	
 	if IsValid(wep) and wep.ishgweapon then
-		DrawWorldModel(wep)
+		handsSolved = DrawWorldModel(wep, false, ent, bonesReady)
     end
 
 	if owner.GetWeapons then
@@ -887,6 +1026,7 @@ function hg.RenderWeapons(ent, owner)
 		end
 
 	end
+	return handsSolved
 end
 --end)
 

@@ -176,13 +176,19 @@ if CLIENT then
     hg.DrawSimpleOverlay = DrawSimpleOverlay
 
     hook.Add("Post Pre Post Processing", "renderEquipmentOverlay", function()
+        local eyes = lply:GetEquipmentBySlot(ZC_ARMOR_SLOT_EYES)
+        if IsValid(lply.NVGLamp) and (not IsValid(eyes) or eyes:GetClass() ~= "ent_new_nvg_base"
+            or not eyes:GetEnabled() or lply:IsLocal()) then
+            lply.NVGLamp:Remove()
+            lply.NVGLamp = nil
+        end
         local Overlay = lply:GetEquipmentBySlot(ZC_ARMOR_SLOT_HEAD)
         
         if lply:IsLocal() then return end
         if IsValid(Overlay) then 
             Overlay:DrawOverlay(lply)
         end
-        Overlay = IsValid(lply:GetEquipmentBySlot(ZC_ARMOR_SLOT_EYES)) and lply:GetEquipmentBySlot(ZC_ARMOR_SLOT_EYES) or Overlay
+        Overlay = IsValid(eyes) and eyes or Overlay
         if IsValid(Overlay) then 
             Overlay:DrawOverlay(lply)
         end

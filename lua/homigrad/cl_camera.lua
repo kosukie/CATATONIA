@@ -679,6 +679,8 @@ hg.CalcView = CalcView
 hook.Add("CalcView", "homigrad-view", function(ply, origin, angles, fov, znear, zfar)
 	local viewa = viewOverride
 	viewOverride = nil
+	local poserView = hg.weaponPoser and hg.weaponPoser.GetView and hg.weaponPoser.GetView(ply, zfar)
+	if poserView then return poserView end
 	return viewa or CalcView(ply, origin, angles, fov, znear, zfar)
 end)
 
@@ -741,6 +743,7 @@ local fLPly = LocalPlayer
 local IsValid = IsValid
 local function renderscene(pos, angle, fov)
 	lply = IsValid(lply) and lply or fLPly()
+	if hg.weaponPoser and hg.weaponPoser.IsEditing and hg.weaponPoser.IsEditing(lply) then return end
 	
 	pos = eyepos(lply)
 	angle = eyeangles(lply)

@@ -67,6 +67,7 @@ local tblweps = {
 		"weapon_glock18c",
 		"weapon_revolver2",
 		"weapon_hk_usp",
+		"weapon_p228",
 		"weapon_p22",
 		"weapon_doublebarrel_short",
 		"weapon_skorpion",
@@ -82,6 +83,7 @@ local tblweps = {
 		"weapon_glock18c",
 		"weapon_revolver2",
 		"weapon_hk_usp",
+		"weapon_p228",
 		"weapon_p22",
 		"weapon_doublebarrel_short",
 		"weapon_skorpion",
@@ -139,7 +141,13 @@ function MODE:GiveEquipment()
 
 			local tbl = tblweps[ply:Team()]
 			local wep = ply:Give(tbl[math.random(#tbl)])
-			ply:GiveAmmo(wep:GetMaxClip1() * 3, wep:GetPrimaryAmmoType())
+			if IsValid(wep) then
+				if wep.GiveLoadoutMagazines then
+					wep:GiveLoadoutMagazines(ply, 3)
+				else
+					ply:GiveAmmo(wep:GetMaxClip1() * 3, wep:GetPrimaryAmmoType())
+				end
+			end
 
 			if wep.SetDeagleSkin then
 				//wep:SetDeagleSkin(4)

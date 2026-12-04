@@ -51,6 +51,7 @@ DEFENSE_WEAPONS = {
         "weapon_akmwreked",
         "weapon_osipr",
         "weapon_sg552",
+        "weapon_g36e",
         "weapon_ak74u",
         "weapon_mp7",
         "weapon_uzi",
@@ -276,6 +277,7 @@ DEFENSE_COMMANDER_ITEMS = {
     ["Weapons"] = {
         {name = "AK-47", entity = "weapon_akm", price = 7, desc = "Reliable assault rifle with good damage", icon = "pwb/sprites/akm" },
         {name = "M4A1", entity = "weapon_ar15", price = 6, desc = "Accurate assault rifle with moderate damage", icon = "vgui/wep_jack_hmcd_assaultrifle"},
+        {name = "HK G36E", entity = "weapon_g36e", price = 7, desc = "5.56 mm rifle with integrated optics", icon = "models/weapons/catatonia/g36e/g36e_icon"},
         {name = "MP5", entity = "weapon_mp5", price = 3, desc = "Fast-firing SMG with controllable recoil", icon = "vgui/hud/tfa_inss_mp5a2"},
         {name = "M249", entity = "weapon_m249", price = 15, desc = "Heavy machine gun with large magazine", icon = "pwb2/vgui/weapons/m249paratrooper"},
         {name = "Desert Eagle", entity = "weapon_deagle", price = 2, desc = "Powerful pistol with high stopping power", icon = "pwb2/vgui/weapons/deserteagle"}
@@ -288,6 +290,7 @@ DEFENSE_COMMANDER_ITEMS = {
     },
     ["Ammunition"] = {
         {name = "5.56mm Ammo", entity = "ent_ammo_5.56x45mm", price = 3, desc = "Standard rifle ammunition", icon = "vgui/hud/hmcd_round_556"},
+        {name = "G36E Magazine", entity = "ent_g36e_mag", price = 3, desc = "30 rounds of 5.56x45 mm NATO", icon = "vgui/hud/hmcd_round_556"},
         {name = "7.62mm Ammo", entity = "ent_ammo_7.62x39mm", price = 5, desc = "Powerful rifle ammunition", icon = "vgui/hud/hmcd_round_792"},
         {name = "9mm Ammo", entity = "ent_ammo_9x19mmparabellum", price = 2, desc = "Standard pistol ammunition", icon = "vgui/hud/hmcd_round_9"},
         {name = "12 Gauge Shells", entity = "ent_ammo_12/70gauge", price = 3, desc = "Shotgun ammunition", icon = "vgui/hud/hmcd_round_12"}

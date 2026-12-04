@@ -13,6 +13,14 @@ function SWEP:Reload(time)
 	self.StaminaReloadMul = math.Clamp(self.StaminaReloadMul,0.65,1.5)
 	self.StaminaReloadTime = self.ReloadTime * self.StaminaReloadMul
 	self.StaminaReloadTime = (self.StaminaReloadTime + (self:Clip1() > 0 and -self.StaminaReloadTime/3 or 0 ))
+	local poser = hg.weaponPoser
+	local clip = poser and poser.SelectReloadAnimation(self)
+	if clip then
+		self.StaminaReloadTime = clip.durationFrames / poser.animationFPS * self.StaminaReloadMul
+		poser.StartKeyframePlayback(self, clip.slot, self.LastReload, self.StaminaReloadTime)
+	elseif poser then
+		poser.CancelKeyframePlayback(self)
+	end
 	self.reload = self.LastReload + self.StaminaReloadTime
 	self.dwr_reverbDisable = true
 	net.Start("hgwep reload")
@@ -21,6 +29,7 @@ function SWEP:Reload(time)
 		net.WriteInt(self:Clip1(),10)
 		net.WriteFloat(self.StaminaReloadTime)
 		net.WriteFloat(self.StaminaReloadMul)
+		net.WriteUInt(clip and poser.AnimationSlotID(clip.slot) or 0, 3)
 	net.Broadcast()
 end
 

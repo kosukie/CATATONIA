@@ -7,6 +7,7 @@ local vec1 = Vector(-1, 0, 0)
 local angfuk23 = Angle(0,0,0)
 
 SWEP.ZoomPos = Vector()
+SWEP.ZoomAng = Angle()
 SWEP.attAng = Angle(0, 0, 0)
 SWEP.attPos = Vector(0, 0, 0)
 
@@ -90,6 +91,9 @@ function SWEP:GetZoomPos(recoilZoomPos, view, eyePos)
 	local override = self:GetCameraOverride(view)
 	if override then
 		posZoom = override
+		if self.PoserZoomReference then
+			posZoom = LocalToWorld(zoomPos - self.PoserZoomReference, angle_zero, posZoom, ang2)
+		end
 	end
 	
 	local viewangs = self.prankang + view.angles
@@ -305,7 +309,8 @@ function SWEP:Camera(eyePos, eyeAng, view, vellen, ply)
 	local fraction2 = math.ease.InCubic(self:GetAnimPos_Shoot2(self.lastShoot or 0, 1))
 	
 	outputPos = LerpVector(k, posIdle, posZoom)
-	outputAng = LerpAngle(k, angIdle, angIdle)
+	local _, sightAngle = LocalToWorld(vector_origin, self.ZoomAng or angle_zero, vector_origin, angIdle)
+	outputAng = LerpAngle(k, angIdle, sightAngle)
 
 	--outputPos:Add(VectorRand(-1, 1) * (math.random(2) == 1 and 1 or -1) * 0.05 * fraction2)
 

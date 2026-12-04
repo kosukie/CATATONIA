@@ -89,6 +89,8 @@ MODE.LootTable = {
 		{4,"weapon_px4beretta"},
 		{3.5,"weapon_m1911"},
 		{3,"weapon_m9beretta"},
+		{3,"weapon_p228"},
+		{3,"ent_p228_mag"},
 		{2,"weapon_fn45"},
 	}},
 	{6, {
@@ -133,6 +135,7 @@ MODE.LootTable = {
 		{1,"weapon_musket"},
 		{1,"weapon_vpo136"},
 		{1,"weapon_sr25"},
+		{0.25,"weapon_xm29oicw", RequiresWeapon = true},
 	}},
 }
 
@@ -257,6 +260,24 @@ util.AddNetworkString("HMCD(SetSubRole)")
 util.AddNetworkString("hmcd_announce_traitor_lose")
 
 MODE.Type = MODE.Type or "standard"
+local civilianSidearms = {"weapon_px4beretta", "weapon_p228"}
+local policeSidearms = {"weapon_glock17", "weapon_p228"}
+
+local function GivePoliceSidearm(ply, withGlockAttachments)
+	local pistol = ply:Give(policeSidearms[math.random(#policeSidearms)])
+	if not IsValid(pistol) then return end
+
+	if pistol.GiveLoadoutMagazines then
+		pistol:GiveLoadoutMagazines(ply, 3)
+	else
+		ply:GiveAmmo(pistol:GetMaxClip1() * 3, pistol:GetPrimaryAmmoType(), true)
+		if withGlockAttachments then
+			hg.AddAttachmentForce(ply, pistol, "holo16")
+			hg.AddAttachmentForce(ply, pistol, "laser3")
+		end
+	end
+end
+
 MODE.Types = MODE.Types or {}
 MODE.Types.standard = {
 	Chance = 0.2,
@@ -290,7 +311,7 @@ MODE.Types.standard = {
 		ply:SetNetVar("Inventory",inv)
 	end,
 	GunManLoot = function(ply)
-		ply:Give("weapon_px4beretta")
+		ply:Give(civilianSidearms[math.random(#civilianSidearms)])
 		ply.organism.recoilmul = 1
 	end,
 	PoliceTime = 220,
@@ -298,15 +319,7 @@ MODE.Types.standard = {
 	PoliceAllowed = true,
 	PoliceEquipment = function(ply)
 		ply:SetPlayerClass("police")
-		local glock = ply:Give("weapon_glock17")
-		ply:GiveAmmo(glock:GetMaxClip1() * 3,glock:GetPrimaryAmmoType(),true)
-		if math.random(0,1) then
-			hg.AddAttachmentForce(ply,gun,"holo16")
-		end
-
-		if math.random(0,1) then
-			hg.AddAttachmentForce(ply,gun,"laser3")
-		end
+		GivePoliceSidearm(ply)
 
 		ply:Give("weapon_medkit_sh")
 		ply:Give("weapon_walkie_talkie")
@@ -434,15 +447,7 @@ MODE.Types.wildwest = {
 	SkillIssue = 3,
 	PoliceEquipment = function(ply)
 		ply:SetPlayerClass("police")
-		local glock = ply:Give("weapon_glock17")
-		ply:GiveAmmo(glock:GetMaxClip1() * 3,glock:GetPrimaryAmmoType(),true)
-		if math.random(0,1) then
-			hg.AddAttachmentForce(ply,gun,"holo16")
-		end
-
-		if math.random(0,1) then
-			hg.AddAttachmentForce(ply,gun,"laser3")
-		end
+		GivePoliceSidearm(ply)
 
 		ply:Give("weapon_medkit_sh")
 		ply:Give("weapon_walkie_talkie")
@@ -509,15 +514,7 @@ MODE.Types.gunfreezone = {
 	SkillIssue = 4,
 	PoliceEquipment = function(ply)
 		ply:SetPlayerClass("police")
-		local glock = ply:Give("weapon_glock17")
-		ply:GiveAmmo(glock:GetMaxClip1() * 3,glock:GetPrimaryAmmoType(),true)
-		if math.random(0,1) then
-			hg.AddAttachmentForce(ply,glock,"holo16")
-		end
-
-		if math.random(0,1) then
-			hg.AddAttachmentForce(ply,glock,"laser3")
-		end
+		GivePoliceSidearm(ply, true)
 
 		ply:Give("weapon_medkit_sh")
 		ply:Give("weapon_walkie_talkie")
@@ -1036,7 +1033,7 @@ function MODE:EquipSWAT(ply, index)
     ply:SetPlayerClass("swat")
     
     local classes = {
-        [1] = function() return tbl_Random({"weapon_m4a1", "weapon_hk416"}) end, --;; Team Leader
+        [1] = function() return tbl_Random({"weapon_m4a1", "weapon_hk416", "weapon_g36e"}) end, --;; Team Leader
         [2] = function() ply:Give("weapon_ram") return tbl_Random({"weapon_remington870", "weapon_m590a1"}) end, --;; Breacher
         [3] = function() return "weapon_mp5" end, --;; Pointman
         [4] = function() return "weapon_sr25" end, --;; Marksman
@@ -1091,7 +1088,7 @@ function MODE:EquipNationalGuard(ply, index)
     if index == 1 then
         gun = ply:Give("weapon_m249")
     else
-        gun = ply:Give("weapon_m4a1")
+        gun = ply:Give(tbl_Random({"weapon_m4a1", "weapon_g36e"}))
     end
 
     ply:GiveAmmo(gun:GetMaxClip1() * 3, gun:GetPrimaryAmmoType(), true)

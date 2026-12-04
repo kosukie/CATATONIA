@@ -113,6 +113,21 @@ function SWEP:Step_Reload(time)
 		self.checkingammo = false
 	end
 
+	local poser = hg.weaponPoser
+	if self.reload and poser and poser.AdvanceKeyframePlayback(self, "reload", time) then
+		local playback = self.CatPoserPlayback
+		if SERVER and not playback.replacesOriginalSounds and time >= playback.start then
+			local elapsed = math.min(time - playback.start, playback.duration)
+			self:ReloadSounds(poser.ReloadSoundProgress(elapsed, playback.duration), playback)
+		end
+		if time >= self.reload then
+			self.reload, self.countevent = nil, nil
+			self.FakeSoundPlayed, self.FakeEventPlayed = nil, nil
+			self:ReloadEnd()
+		end
+		return
+	end
+
 	local time2 = self.reload and self.reload - 0.05
 	
 	if time2 and time2 < time then
@@ -237,7 +252,7 @@ local function easedLerp(fraction, from, to)
 	return Lerp(math.ease.InOutSine(fraction), from, to)
 end
 
-function SWEP:AnimationReload(time, staminaReload)
+function SWEP:AnimationReload(time, staminaReload, preview)
 	if self:ShouldUseFakeModel() then
 		return
 	end
@@ -254,14 +269,14 @@ function SWEP:AnimationReload(time, staminaReload)
 	local pos1,pos2 = anims[math.Clamp(floortime,1,#anims)],anims[math.Clamp(floortime+1,1,#anims)]
 	
 	if pos2 == "fastreload" then
-		if self:Clip1() > 0 then
+		if (preview and not preview.empty) or (not preview and self:Clip1() > 0) then
 			self:ClearAnims()
 			return true
 		else
 			pos2 = anims[math.Clamp(floortime+2,1,#anims)]
 		end
 	elseif pos1 == "fastreload" then
-		if self:Clip1() > 0 then
+		if (preview and not preview.empty) or (not preview and self:Clip1() > 0) then
 			self:ClearAnims()
 			return true
 		else
@@ -276,7 +291,7 @@ function SWEP:AnimationReload(time, staminaReload)
 	end
 
 	--// Prodecural reload magazine stuff
-	if pos1 == "removemag" and self.ProceduralMagMethod then
+	if not preview and pos1 == "removemag" and self.ProceduralMagMethod then
 		local method, rem = self.ProceduralMagMethod, self.ProceduralMagSets["remove"]
 		local wm = self:GetWM()
 
@@ -289,7 +304,7 @@ function SWEP:AnimationReload(time, staminaReload)
 		end
 
 		--pos1 = anims[math.Clamp(floortime+1,1,#anims)]
-	elseif pos1 == "returnmag" and self.ProceduralMagID and istable(self.ProceduralMagSets) then
+	elseif not preview and pos1 == "returnmag" and self.ProceduralMagID and istable(self.ProceduralMagSets) then
 		local method, ret = self.ProceduralMagMethod, self.ProceduralMagSets["return"]
 		local wm = self:GetWM()
 
@@ -324,14 +339,14 @@ function SWEP:AnimationReload(time, staminaReload)
 	local pos1,pos2 = anims[math.Clamp(floortime,1,#anims)],anims[math.Clamp(floortime+1,1,#anims)]
 
 	if pos2 == "fastreload" then
-		if self:Clip1() > 0 then
+		if (preview and not preview.empty) or (not preview and self:Clip1() > 0) then
 			self:ClearAnims()
 			return true
 		else
 			pos2 = anims[math.Clamp(floortime+2,1,#anims)]
 		end
 	elseif pos1 == "fastreload" then
-		if self:Clip1() > 0 then
+		if (preview and not preview.empty) or (not preview and self:Clip1() > 0) then
 			self:ClearAnims()
 			return true
 		else
@@ -362,7 +377,7 @@ function SWEP:AnimationReload(time, staminaReload)
 
 	--self.angvel:Add((self.WepAngOffset-oldang)/2)
 	--self.angvel = self.angvel * 0.99
-	if CLIENT and self:GetOwner() == LocalPlayer() and self.reload then
+	if CLIENT and not preview and self:GetOwner() == LocalPlayer() and self.reload then
 		local addang = (self.WepAngOffset-oldang)/12
 		addang[3] = addang[3] / 12
 		ViewPunch2(addang)
@@ -399,7 +414,35 @@ function SWEP:FakeReloadFunctions()
 
 end
 
-function SWEP:ReloadSounds(time)
+function SWEP:GetReloadSoundCues(empty)
+	local fake = self:ShouldUseFakeModel()
+	local sounds = fake and (empty and self.FakeEmptyReloadSounds or self.FakeReloadSounds) or self.ReloadSoundes
+	local cues = {}
+	local count = sounds and #sounds or 0
+	if not fake and count == 0 then return cues end
+	for index, path in pairs(sounds or {}) do
+		if isnumber(index) and isstring(path) and path ~= "none" and (fake or index >= 1 and index % 1 == 0) then
+			cues[#cues + 1] = {fake and index or index / count, path}
+		end
+	end
+	table.sort(cues, function(a, b) return a[1] < b[1] end)
+	return cues
+end
+
+function SWEP:ReloadSounds(time, playback)
+	if playback then
+		if not playback.originalSoundCues then
+			playback.originalSoundCues = self:GetReloadSoundCues(self:Clip1() <= 0)
+			playback.originalSoundCursor = 1
+		end
+		local cues, index = playback.originalSoundCues, playback.originalSoundCursor
+		while cues[index] and cues[index][1] <= time do
+			hg.weaponPoser.PlayAnimationSound(cues[index][2], self:GetOwner(), 60, math.random(98, 102), 0.5)
+			index = index + 1
+		end
+		playback.originalSoundCursor = index
+		return
+	end
 	if self:ShouldUseFakeModel() then
 		local time = math.Round(time,2)
 
@@ -434,13 +477,20 @@ if SERVER then return end
 
 local vector_full = Vector(1, 1, 1)
 SWEP.StaminaReloadMul = 1
-net.Receive("hgwep reload", function()
+net.Receive("hgwep reload", function(bits)
 	local self = net.ReadEntity()
 	local time = net.ReadFloat()
-	if self and self.SetClip1 then self:SetClip1(net.ReadInt(10)) end
-	self.StaminaReloadTime = net.ReadFloat()
-	self.StaminaReloadMul = net.ReadFloat()
-	if self.Reload then self:Reload(time) end
+	local ammo, duration, multiplier = net.ReadInt(10), net.ReadFloat(), net.ReadFloat()
+	local slotID = bits >= MAX_EDICT_BITS + 32 * 3 + 10 + 3 and net.ReadUInt(3) or 0
+	if not IsValid(self) or not self.Reload then return end
+	self:SetClip1(ammo)
+	self.StaminaReloadTime, self.StaminaReloadMul = duration, multiplier
+	local poser = hg.weaponPoser
+	if poser then
+		local slot = poser.animationSlots[slotID]
+		if slot then poser.StartKeyframePlayback(self, slot[1], time, duration) else poser.CancelKeyframePlayback(self) end
+	end
+	self:Reload(time)
 end)
 
 function SWEP:Reload(time)
@@ -452,7 +502,7 @@ function SWEP:Reload(time)
 	self:ReloadStartPost()
 	--self.StaminaReloadTime = -- self.ReloadTime * ( IsValid( self:GetOwner() ) and self:GetOwner().organism and self:GetOwner().organism.stamina and 2 -(self:GetOwner().organism.stamina[1] / 180 ) or 1 )
 	self.reload = time + (self.StaminaReloadTime or self.ReloadTime)
-	if self:ShouldUseFakeModel() then
+	if self:ShouldUseFakeModel() and not (self.CatPoserPlayback and self.CatPoserPlayback.action == "reload") then
 		self:PlayAnim(self:Clip1() == 0 and "reload_empty" or "reload", (self.StaminaReloadTime or self.ReloadTime), false, function()
 			self:PlayAnim("idle", 1, not self.NoIdleLoop)
 			--if self.MagIndex then

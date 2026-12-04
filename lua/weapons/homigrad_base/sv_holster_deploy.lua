@@ -21,6 +21,7 @@ function SWEP:Holster(wep)--
 	end
 
 	self.reload = nil
+	if hg.weaponPoser then hg.weaponPoser.CancelKeyframePlayback(self) end
 
 	do return true end --!!
 
@@ -87,7 +88,8 @@ SWEP.Initialzed = false
 function SWEP:Deploy()
 	local time = CurTime()
 	local duration = self:GetDeployDuration()
-	if SERVER and self.Initialzed and not self:GetOwner().noSound then
+	local animated = hg.weaponPoser and hg.weaponPoser.GetAnimation(self, "deploy")
+	if SERVER and self.Initialzed and not self:GetOwner().noSound and not animated then
 		timer.Simple(duration * 0.4, function()
 			if IsValid(self) and IsValid(self:GetOwner()) then
 				self:GetOwner():EmitSound(self.DeploySnd[1], 65)

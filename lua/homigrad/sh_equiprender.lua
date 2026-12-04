@@ -394,50 +394,81 @@ if CLIENT then
 		end
 	end)
 	
+	local inventoryEquipment = {
+		hg_flashlight = "LIGHT",
+		hg_sling = "SLING",
+		hg_melee_sling = "SLING",
+		hg_brassknuckles = "KNUCKLES"
+	}
+
+	local function GetEquipmentItems(ply)
+		local items = {}
+		local inventory = ply:GetNetVar("Inventory", {})
+		local weapons = inventory.Weapons or {}
+
+		for slot, class in pairs(hg.GetCurrentArmor(ply)) do
+			local name = hg.armorNames[class]
+			if name then
+				items[#items + 1] = {
+					class = class,
+					name = name,
+					icon = hg.armorIcons[class],
+					mark = string.upper(slot)
+				}
+			end
+		end
+
+		for class, mark in pairs(inventoryEquipment) do
+			if weapons[class] then
+				local ent = scripted_ents.Get(class)
+				items[#items + 1] = {
+					class = class,
+					name = ent and ent.PrintName or string.NiceName(class),
+					icon = ent and ent.IconOverride,
+					mark = mark
+				}
+			end
+		end
+
+		for index, entIndex in ipairs(ply:GetEquipments()) do
+			local equipment = Entity(entIndex)
+			if IsValid(equipment) and equipment.DropEquipmentMark then
+				items[#items + 1] = {
+					class = equipment:GetClass(),
+					name = equipment.PrintName,
+					icon = equipment.IconOverride,
+					mark = equipment.DropEquipmentMark,
+					equipmentIndex = index,
+					entIndex = entIndex,
+				}
+			end
+		end
+
+		return items
+	end
+
 	local function equipmentMenu()
 		RunConsoleCommand("hg_get_equipment")
 
 		return 0
 	end
-	
+
 	hook.Add("radialOptions", "equipment", function()
-		local armors = LocalPlayer().armors or {}
-		local inventory = LocalPlayer():GetNetVar("Inventory",{})
-		inventory["Weapons"] = inventory["Weapons"] or {}
-		local organism = LocalPlayer().organism or {}
-	
-		local tbl = table.Copy(armors)
-		if inventory["Weapons"]["hg_flashlight"] then
-			tbl["hg_flashlight"] = inventory["Weapons"]["hg_flashlight"]
-		end
+		local ply = LocalPlayer()
+		local organism = ply.organism or {}
+		if organism.otrub or #GetEquipmentItems(ply) == 0 then return end
 
-		if inventory["Weapons"]["hg_sling"] then
-			tbl["hg_sling"] = inventory["Weapons"]["hg_sling"]
-		end
-
-		if inventory["Weapons"]["hg_melee_sling"] then
-			tbl["hg_melee_sling"] = true
-		end
-
-		if inventory["Weapons"]["hg_brassknuckles"] then
-			tbl["hg_brassknuckles"] = inventory["Weapons"]["hg_brassknuckles"]
-		end
-	
-		if not organism.otrub and table.Count(tbl) > 0 then
-			hg.radialOptions = hg.radialOptions or {}
-			local newEntry = {equipmentMenu, "Drop Equipment"}
-			hg.radialOptions[#hg.radialOptions + 1] = newEntry
-		end
+		hg.radialOptions = hg.radialOptions or {}
+		hg.radialOptions[#hg.radialOptions + 1] = {equipmentMenu, "Drop Equipment"}
 	end)
-	
-	
+
 	concommand.Add("hg_add_equipment", function(ply, cmd, args)
 		local att = args[1]
 		net.Start("hg_add_equipment")
 		net.WriteString(att)
 		net.SendToServer()
 	end)
-	
+
 	concommand.Add("hg_drop_equipment", function(ply, cmd, args)
 		local att = args[1]
 		net.Start("hg_drop_equipment")
@@ -445,195 +476,241 @@ if CLIENT then
 		net.SendToServer()
 	end)
 
-	local CreateMenu
-	local function dropArmor(arm)
-		RunConsoleCommand("hg_drop_equipment", arm)
-	end
+	local chalk = Color(235, 235, 235)
+	local ash = Color(158, 158, 158)
+	local titleFont = "CatatoniaDropEquipmentTitle"
+	local noteFont = "CatatoniaDropEquipmentNote"
+	local dropHint = "LMB — DROP EQUIPMENT"
+	local fontScale
 
-	local plyEquipment = plyEquipment or {}
-	local armors = plyEquipment or {}
-	local drop = true
-	local gray = Color(200, 200, 200)
-	local blue = Color(200, 200, 255)
-	local red = Color(75,25,25)
-	local redselected = Color(150,0,0)
-	local whitey = Color(255, 255, 255)
-	local menuPanel
-	local chosen2
+	local function CreateEquipmentCard(scroll, item, s)
+		local card = vgui.Create("DButton")
+		scroll:AddItem(card)
+		card:Dock(TOP)
+		card:DockMargin(0, 0, 0, s(6))
+		card:SetTall(s(54))
+		card:SetText(item.name)
+		card:SetFont("ZCity_Tiny")
+		card:SetContentAlignment(4)
+		card:SetTextInset(s(92), 0)
+		card:SetTextColor(chalk)
 
-	local blurMat = Material("pp/blurscreen")
-    local Dynamic = 0
-	BlurBackground = BlurBackground or hg.DrawBlur
-
-	local function refreshtbl()
-		local tblcpy = {}
-
-		local tbl = lply:GetNetVar("Armor", {})
-		local inventory = lply:GetNetVar("Inventory", {})
-
-		inventory["Weapons"] = inventory["Weapons"] or {}
-
-		for i, att in pairs(tbl) do
-			if !att then continue end
-			table.insert(tblcpy, att)
+		function card:UpdateColours()
+			return self:SetTextStyleColor(chalk)
 		end
 
-		if inventory["Weapons"]["hg_flashlight"] then
-			tblcpy["hg_flashlight"] = inventory["Weapons"]["hg_flashlight"]
-		end
-
-		if inventory["Weapons"]["hg_sling"] then
-			tblcpy["hg_sling"] = inventory["Weapons"]["hg_sling"]
-		end
-
-		if inventory["Weapons"]["hg_melee_sling"] then
-			tblcpy["hg_melee_sling"] = true
-		end
-
-		if inventory["Weapons"]["hg_brassknuckles"] then
-			tblcpy["hg_brassknuckles"] = inventory["Weapons"]["hg_brassknuckles"]
-		end
-
-		return tblcpy
-	end
-
-	hook.Add("OnNetVarSet", "equipmentPanelRefresh", function(index, key, var)
-		if IsValid(hg.armorMenuPanel) and (key == "Armor" or key == "Inventory") then
-			if hg.armorMenuPanel.RefreshTbl and Entity(index) == lply then
-				hg.armorMenuPanel:RefreshTbl()
+		local model
+		if item.class == "hg_melee_sling" then
+			model = hg.CreateMeleeSlingIcon(card)
+			if IsValid(model) and not IsValid(model:GetEntity()) then model:Remove() end
+			if IsValid(model) then
+				model:SetSize(s(48), s(40))
+				model:SetPos(s(16), s(7))
+				-- The shared preview normally applies the sling's inventory tint.
+				model.PreDrawModel = nil
 			end
 		end
-	end)
 
-	local mat = Material("homigrad/vgui/gradient_left.png")
+		local icon = item.icon and Material(item.icon)
+		function card:Paint(w, h)
+			local active = self:IsHovered() or self:IsDown()
+			local shade = active and 42 or 24
+			surface.SetDrawColor(shade, shade, shade, 245)
+			surface.DrawRect(0, 0, w, h)
+			hg.VGUI.DrawWONFrame(0, 0, w, h, active and 255 or 124, true)
 
-	CreateMenu = function()
-		if IsValid(hg.armorMenuPanel) then
-			hg.armorMenuPanel:Remove()
-			hg.armorMenuPanel = nil
+			local centerX, centerY = s(40), h * 0.5
+			if not IsValid(model) and not (icon and hg.WeaponSelector.DrawMonochromeIcon(icon, centerX, centerY, s(38), self)) then
+				draw.SimpleText(item.mark, noteFont, centerX, centerY, ash, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			end
+			surface.SetDrawColor(255, 255, 255, active and 110 or 42)
+			surface.DrawRect(s(79), s(10), 1, h - s(20))
+			return false
 		end
-	
-		local tblcpy = refreshtbl()
 
-		local frame = vgui.Create( "ZFrame" )
+		function card:DoClick()
+			if item.equipmentIndex then
+				RunConsoleCommand("hg_drop_new_equipment", item.equipmentIndex, item.entIndex)
+			else
+				RunConsoleCommand("hg_drop_equipment", item.class)
+			end
+		end
+	end
+
+	local function CreateEquipmentMenu()
+		if IsValid(hg.armorMenuPanel) then hg.armorMenuPanel:Remove() end
+
+		local scale = math.Clamp(math.min(ScrH() / 1080, ScrW() / 960), 0.4, 1.6)
+		local function s(px) return math.Round(px * scale) end
+
+		if fontScale ~= scale then
+			fontScale = scale
+			surface.CreateFont(titleFont, {
+				font = hg.CatatoniaMenuFont,
+				size = math.max(16, s(30)),
+				weight = 600,
+				extended = true
+			})
+			surface.CreateFont(noteFont, {
+				font = "Consolas",
+				size = math.max(10, s(14)),
+				weight = 700,
+				extended = true
+			})
+		end
+
+		local frame = vgui.Create("EditablePanel")
 		hg.armorMenuPanel = frame
-		frame:SetTitle("")
-		frame:SetSize( ScrW() / 3, ScrH() / 2 )
-		frame:SetPos( ScrW() * 0.5 - frame:GetWide() * 0.5,ScrH() + 500 )
+		frame:SetSize(s(570), s(530))
+		frame:DockPadding(s(18), s(14), s(18), s(14))
+		frame:Center()
 		frame:MakePopup()
 		frame:SetKeyboardInputEnabled(false)
-
 		frame:SetAlpha(0)
-	
-		frame:MoveTo(frame:GetX(), ScrH() / 2 - frame:GetTall() / 2, 0.5, 0, 0.3, function() end)
-		frame:AlphaTo( 255, 0.2, 0.1, nil )
+		frame:AlphaTo(255, 0.2)
 
-		function frame:First()
+		function frame:Paint(w, h)
+			surface.SetDrawColor(9, 9, 9, 180)
+			surface.DrawRect(0, 0, w, h)
+			hg.VGUI.DrawWONFrame(0, 0, w, h, 180, true)
 		end
 
-		local lbl = vgui.Create("DLabel", frame)
-		lbl:SetText( "" )
-		lbl:SetFont("ZCity_Tiny")
-		lbl:SetSize(0, ScreenScaleH(15))
-		lbl:Dock(BOTTOM)
-		lbl:DockMargin(10,0,0,10)
-
-		lbl.Paint = function(self, w, h)
-			draw.SimpleText("LMB - Drop equipment", "ZCity_Tiny", w * 0.5, h * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		local header = vgui.Create("DPanel", frame)
+		header:Dock(TOP)
+		header:SetTall(s(44))
+		header:DockMargin(0, 0, 0, s(10))
+		function header:Paint(w, h)
+			draw.SimpleText("DROP EQUIPMENT", titleFont, 0, s(18), chalk, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			surface.SetDrawColor(255, 255, 255, 78)
+			surface.DrawRect(0, h - 1, w, 1)
 		end
 
-		local scroll = vgui.Create("DScrollPanel",frame)
+		local close = vgui.Create("DButton", header)
+		close:Dock(RIGHT)
+		close:DockMargin(0, 0, 0, s(12))
+		close:SetWide(s(72))
+		close:SetText("")
+		function close:Paint(w, h)
+			hg.VGUI.PaintWONPanel(w, h, self:IsHovered() or self:IsDown())
+			draw.SimpleText("CLOSE", noteFont, w * 0.5, h * 0.5, chalk, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		end
+		function close:DoClick()
+			frame:Remove()
+		end
+
+		local footer = vgui.Create("DPanel", frame)
+		footer:Dock(BOTTOM)
+		footer:SetTall(s(34))
+		footer:DockMargin(0, s(10), 0, 0)
+		function footer:Paint(w, h)
+			surface.SetDrawColor(255, 255, 255, 78)
+			surface.DrawRect(0, 0, w, 1)
+			if frame.HasEquipment then
+				surface.SetFont(noteFont)
+				local hintWidth, hintHeight = surface.GetTextSize(dropHint)
+				local keyWidth = surface.GetTextSize("LMB")
+				local x = math.floor((w - hintWidth) * 0.5)
+				local y = math.floor((h - hintHeight) * 0.5)
+				local padding = s(3)
+				surface.SetDrawColor(255, 255, 255, 140)
+				surface.DrawOutlinedRect(x - padding, y - padding, keyWidth + padding * 2, hintHeight + padding * 2)
+				draw.SimpleText(dropHint, noteFont, x, y, chalk)
+			end
+		end
+
+		local scroll = vgui.Create("DScrollPanel", frame)
 		scroll:Dock(FILL)
-		frame.scroll = scroll
-	
-		local sbar = scroll:GetVBar()
-		sbar:SetHideButtons(true)
-
-		function sbar:Paint(w, h)
-			draw.RoundedBox(0, 0, 0, w, h, Color(0, 0, 0, 100))
+		function scroll:Paint(w, h)
+			if not frame.HasEquipment then
+				draw.SimpleText("NO EQUIPMENT", noteFont, w * 0.5, h * 0.5, ash, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			end
 		end
 
-		function sbar.btnGrip:Paint(w, h)
-			self.lerpcolor = Lerp(FrameTime() * 10, self.lerpcolor or 0.2,(self:IsHovered() and 1 or 0.2))
-			draw.RoundedBox(0, 0, 0, w, h, Color(100 * self.lerpcolor, 10, 10))
+		local bar = scroll:GetVBar()
+		bar:SetWide(s(8))
+		bar:SetHideButtons(true)
+		function bar:Paint(w, h)
+			surface.SetDrawColor(23, 23, 23, 255)
+			surface.DrawRect(0, 0, w, h)
+		end
+		function bar.btnGrip:Paint(w, h)
+			local shade = (self:IsHovered() or bar.Dragging) and 235 or 108
+			surface.SetDrawColor(shade, shade, shade, 255)
+			surface.DrawRect(0, 0, w, h)
 		end
 
 		function frame:RefreshTbl()
-			tblcpy = refreshtbl()
+			local items = GetEquipmentItems(LocalPlayer())
+			table.sort(items, function(a, b)
+				if a.name == b.name then return a.class < b.class end
+				return a.name < b.name
+			end)
 
-			if IsValid(scroll) then
-				scroll:Remove()
-			end
-
-			scroll = vgui.Create("DScrollPanel", frame)
-			scroll:Dock(FILL)
-			frame.scroll = scroll
-			
-			for k, v in pairs(tblcpy) do
-				if !hg.armorNames[v] and isnumber(k) then continue end
-				//if hg.armor[v][k].nodrop then continue end
-				local but = vgui.Create("DButton")
-				local itemClass = isnumber(k) and v or k
-				local item = isstring(k) and scripted_ents.Get(k)
-				but:SetText(hg.armorNames[v] or (item and item.PrintName) or string.NiceName(tostring(k)))
-				but:SetFont("ZCity_Tiny")
-				but:Dock( TOP )
-				but:DockMargin( 0, 0, 0, 5 )
-				but:SetSize(0, ScreenScaleH(20))
-
-				but.Paint = function(self, w, h)
-					surface.SetMaterial(mat)
-					surface.SetDrawColor(100, 0, 0, 255)
-					surface.DrawTexturedRect(0, 0, w, h)
-				end
-	
-				local img = k == "hg_melee_sling" and hg.CreateMeleeSlingIcon(but) or vgui.Create("DImage", but)
-				img:SetSize(ScreenScaleH(20), ScreenScaleH(20))
-				img:Dock(LEFT)
-				img:DockMargin( 5, 0, 0, 0 )
-				if hg.armorIcons[v] then img:SetImage( hg.armorIcons[v] ) end
-	
-				but.DoClick = function()
-					dropArmor(itemClass)
-				end
-	
-				scroll:AddItem(but)
+			self.HasEquipment = #items > 0
+			scroll:Clear()
+			for _, item in ipairs(items) do
+				CreateEquipmentCard(scroll, item, s)
 			end
 		end
 
 		frame:RefreshTbl()
 	end
 
-	concommand.Add("hg_get_equipment", function(ply, cmd, args)
-		if ply == LocalPlayer() then
-			CreateMenu()
-		end
+	hook.Add("OnNetVarSet", "equipmentPanelRefresh", function(index, key)
+		if key ~= "Armor" and key ~= "Inventory" and key ~= "zc_equipment" then return end
+		local frame = hg.armorMenuPanel
+		if IsValid(frame) and Entity(index) == LocalPlayer() then frame:RefreshTbl() end
+	end)
+
+	hook.Add("OnScreenSizeChanged", "CatatoniaDropEquipmentResize", function()
+		if IsValid(hg.armorMenuPanel) then CreateEquipmentMenu() end
+	end)
+
+	concommand.Add("hg_get_equipment", function(ply)
+		if ply == LocalPlayer() then CreateEquipmentMenu() end
 	end)
 
 	hook.Add("radialOptions", "9NVG", function()
 		local ply = LocalPlayer()
 		local organism = ply.organism or {}
+		if not ply:Alive() or organism.otrub then return end
+
+		local goggles = hg.GetEquippedNVG(ply)
 		local armors = ply.armors
-		if !armors or !armors["face"] or !hg.armor.face[armors["face"]].NVGRender then return end
-		if ply:Alive() and not organism.otrub then
-			local tbl = {function(mouseClick)
-				RunConsoleCommand("hg_enable_nvg")
-			end, ply:GetNWBool("NVG_Enabled", false) and "Disable NVG" or "Enable NVG"}
-			hg.radialOptions[#hg.radialOptions + 1] = tbl
+		local label
+		if goggles then
+			label = goggles:GetEnabled() and "Disable NVG" or "Enable NVG"
+		elseif armors and armors.face and hg.armor.face[armors.face].NVGRender then
+			label = ply:GetNWBool("NVG_Enabled", false) and "Disable NVG" or "Enable NVG"
 		end
+		if not label then return end
+
+		hg.radialOptions[#hg.radialOptions + 1] = {
+			function() RunConsoleCommand("hg_enable_nvg") end,
+			label,
+		}
 	end)
 end
 
 if SERVER then
 	concommand.Add("hg_enable_nvg", function( ply, cmd, args )
+		if not IsValid(ply) or not ply:Alive() or not ply.organism or ply.organism.otrub then return end
+		local goggles = hg.GetEquippedNVG(ply)
+		if goggles then
+			goggles:Enable(ply)
+			return
+		end
+
 		if ply.NVG_CD and ply.NVG_CD > CurTime() then return end
 		local armors = ply.armors
 		if !armors or !armors["face"] or !hg.armor.face[armors["face"]].NVGRender then return end
 
 		ply.NVG_CD = CurTime() + 1
 		hg.RunZManipAnim( ply, "visordown", ply:GetNWBool("NVG_Enabled", false), ply:GetNWBool("NVG_Enabled", false) and 1 or 1.5 )
+		local face = armors.face
 		timer.Simple(0.5,function()
-			if not IsValid(ply) then return end
+			if not IsValid(ply) or not ply:Alive() or hg.GetEquippedNVG(ply)
+				or not ply.armors or ply.armors.face ~= face then return end
 			ply:SetNWBool("NVG_Enabled", !ply:GetNWBool("NVG_Enabled", false))
 		end)
 	end)

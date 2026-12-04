@@ -30,6 +30,7 @@ ENT.Category = "ZCity TestArmor"
 ENT.Spawnable = true
 ENT.Model = "models/arctic_nvgs/nvg_gpnvg.mdl"
 ENT.IconOverride = "vgui/icons/nvg"
+ENT.IsZCityNVG = true
 ENT.SlotOccupation = {                              -- Slots what armor occupate
     [ZC_ARMOR_SLOT_EYES] = true,
 }
@@ -88,18 +89,13 @@ function ENT:RenderModifyPosAng(entDrawOn, pos, ang, previewModel)
 end
 
 function ENT:Enable(ply)
+    if SERVER then hg.ToggleEquippedNVG(self, ply) end
+end
+
+function ENT:OnNVGToggled(ply)
     ply:ViewPunch(Angle(2,0,0))
-
-    hg.RunZManipAnim( ply, "visordown", self:GetEnabled(), self:GetEnabled() and 1.5 or 1.5 )
-	timer.Simple(0.4,function()
-		if not IsValid(ply) then return end
-        timer.Simple(0.2,function()
-            self:SetEnabled(not self:GetEnabled(false))
-        end)
-        self:SetBlurAfterNVG(8)
-
-        self:EmitSound("universal/uni_crawl_r_04.wav",60,math.random(90,110),1,CHAN_AUTO)
-	end)
+    self:SetBlurAfterNVG(8)
+    self:EmitSound("universal/uni_crawl_r_04.wav",60,math.random(90,110),1,CHAN_AUTO)
 end
 
 ENT.DrawOverlay = RenderNVGOverlay

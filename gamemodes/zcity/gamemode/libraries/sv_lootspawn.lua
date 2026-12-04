@@ -355,6 +355,10 @@ function hg.GenerateLoot(ply,ent,func)
 		if string.find(entName,"*") then return end
 
 		if string.find(entName,"ent_armor_") then Tab = "Armor" end
+		if Tab == "Weapons" then
+			local stored = scripted_ents.GetStored(entName)
+			if stored and stored.t.LootPhysical then Tab = "Physical" end
+		end
 
 		if func then
 			return func(entName, AmmoCount, Tab)
@@ -365,6 +369,15 @@ function hg.GenerateLoot(ply,ent,func)
 end
 
 local functions = {
+	["Physical"] = function(ent, class)
+		local pickup = ents.Create(class)
+		if not IsValid(pickup) then return end
+		local center = ent:WorldSpaceCenter()
+		local _, upper = ent:WorldSpaceAABB()
+		center.z = upper.z + 4
+		pickup:SetPos(center)
+		pickup:Spawn()
+	end,
     ["Weapons"] = function(ent, wep)
 		local weapon = weapons.Get(wep)
 		--if not weapon then return end

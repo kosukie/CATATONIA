@@ -140,6 +140,7 @@ if CLIENT then
 end
 SWEP.StartAtt = {}
 function SWEP:Initialize()
+	if hg.weaponPoser then hg.weaponPoser.ApplySaved(self) end
 	self:SetLastShootTime(0)
 	self.LastPrimaryDryFire = 0
 	self:Initialize_Spray()
@@ -1815,7 +1816,8 @@ function SWEP:GetAdditionalValues()
 
 	--self.AdditionalPosPreLerp[3] = self.AdditionalPosPreLerp[3] - ((ply.lean or 0) * 2)
 	
-	local val = math.Clamp((self.deploy and ((self.deploy - CurTime()) * 10) or 0) / self:GetDeployDuration(),0,10)
+	local authoredDeploy = self.CatPoserPlayback and self.CatPoserPlayback.action == "deploy"
+	local val = math.Clamp((self.deploy and not authoredDeploy and ((self.deploy - CurTime()) * 10) or 0) / self:GetDeployDuration(),0,10)
 
 	self.AdditionalPosPreLerp[2] = self.AdditionalPosPreLerp[2] - val * 1.5
 	self.AdditionalPosPreLerp[1] = self.AdditionalPosPreLerp[1] - val * 2 * (self:IsPistolHoldType() and 0.5 or 0.75)
@@ -2183,6 +2185,7 @@ function SWEP:SetHandPos(noset)
 	self.addvec = self.addvec or veczero
 	self.rhandik = self.setrhik
 	self.lhandik = self.setlhik
+	if self.CatPoserLeftIK ~= nil then self.lhandik = self.CatPoserLeftIK > 0 end
 	
 	local ply = self:GetOwner()
 
@@ -2210,6 +2213,12 @@ function SWEP:SetHandPos(noset)
 	if not self.handPos or not self.handAng then return end
 
 	local should = self:ShouldUseFakeModel()
+	local poser = CLIENT and hg.weaponPoser
+	local preview = self.CatPoserPreview
+	local frozenCharacter = preview and (preview.frozenCharacter or preview.importAnchor)
+	local handDelta = poser and self.PoserHands and poser.HandDelta(self)
+	local handsLocked = self.PoserHands and self.PoserHands.lock
+	local weaponToReference = handDelta and not handsLocked and handDelta:GetInverseTR()
 
 	/*if IsValid(self:GetWeaponEntity()) then
 		self:AnimHands()
@@ -2240,11 +2249,18 @@ function SWEP:SetHandPos(noset)
 		
 		local vec1, ang1 = LocalToWorld(self.RHPosOffset, self.RHAngOffset, vec1, ang1)
 		local vec2, ang2 = LocalToWorld(self.LHPosOffset, self.LHAngOffset, vec2, ang2)
+		if handDelta and handsLocked then
+			vec1, ang1 = poser.MoveHandTarget(handDelta, vec1, ang1)
+			vec2, ang2 = poser.MoveHandTarget(handDelta, vec2, ang2)
+		end
+		if self.reload and not self.CatPoserKeyframe and self.GetReloadHandTargets then
+			vec1, ang1, vec2, ang2 = self:GetReloadHandTargets(vec1, ang1, vec2, ang2, weaponToReference)
+		end
 	
-		rhmat:SetTranslation(vec1 - addvec2)
+		rhmat:SetTranslation(vec1 - (frozenCharacter and veczero or addvec2))
 		rhmat:SetAngles(ang1)
 	
-		if SERVER or CLIENT and self:IsLocal() then
+		if not frozenCharacter and (SERVER or CLIENT and self:IsLocal()) then
 			addvec = LerpFT(0.1, addvec, VectorRand(-0.03,0.03) * (ply.organism and ply.organism.holdingbreath and 0 or 1) * ((ent.organism and (ent.organism.adrenaline or 0) + (36.6 - (ent.organism.temperature or 36.6)) or 0) + 3) / 5)
 			addvec2 = LerpFT(0.05 * ((ent.organism and (ent.organism.adrenaline or 0) + (36.6 - (ent.organism.temperature or 36.6)) or 0) + 1) * 15, addvec2, addvec)
 		end
@@ -2254,10 +2270,11 @@ function SWEP:SetHandPos(noset)
 			--ent:SetBoneMatrix(rh, rhmat)
 			
 			hg.set_holdrh(ent, self.hold_type or (self:IsPistolHoldType() and "pistol_hold2" or "ak_hold"))
+			if self.reload and not self.CatPoserKeyframe and self.ApplyReloadFingerPose then self:ApplyReloadFingerPose(ent, "R", rhmat) end
 		end
 		
 		if (( hg.CanUseLeftHand(ply) and self.lhandik )) and self.attachments and vec2 and addvec2 and ang2 then
-			lhmat:SetTranslation(vec2 + addvec2)
+			lhmat:SetTranslation(vec2 + (frozenCharacter and veczero or addvec2))
 			lhmat:SetAngles(ang2)
 			
 			//if ply.organism and ply.organism.larm == 1 or ply.organism.larmdislocation then
@@ -2276,6 +2293,7 @@ function SWEP:SetHandPos(noset)
 			hold = self.attachments.grip and #self.attachments.grip ~= 0 and hg.attachments.grip[self.attachments.grip[1]].hold or hold
 			
 			hg.set_hold(ent, hold)
+			if self.reload and not self.CatPoserKeyframe and self.ApplyReloadFingerPose then self:ApplyReloadFingerPose(ent, "L", lhmat) end
 		end
 	else
 		local wpn = self
@@ -2343,16 +2361,19 @@ function SWEP:SetHandPos(noset)
 		
 		local inf = self:GetAttachmentInfo("grip")
 		if not inf.ShouldtUseLHand then
+			local vec2, ang2
 			if inf and inf.LHandPos and IsValid(model) then
 				local infpos, infang = inf.LHandPos, inf.LHandAng
 				vec2, ang2 = LocalToWorld(infpos, infang, model:GetPos(), model:GetAngles())
+				if not should and weaponToReference then vec2, ang2 = poser.MoveHandTarget(weaponToReference, vec2, ang2) end
 			end
 
 			self.lerphand = LerpFT(0.1, self.lerphand or 0, huy and 0 or 1)
 
 			local newmat = ent:GetBoneMatrix(lh)
 			local oldpos, oldang = newmat:GetTranslation(), newmat:GetAngles()
-			lhmat:SetTranslation(LerpVector(self.lerphand, (vec2 or vector_origin) + (addvec2 or vector_origin), (oldpos or vector_origin)))
+			local handSway = frozenCharacter and veczero or addvec2
+			lhmat:SetTranslation(LerpVector(self.lerphand, (vec2 or vector_origin) + (handSway or vector_origin), (oldpos or vector_origin)))
 			lhmat:SetAngles(LerpAngle(self.lerphand, (ang2 or angle_zero), (oldang or angle_zero)))
 
 			hg.bone_apply_matrix(ent, lh, lhmat)
@@ -2368,6 +2389,10 @@ function SWEP:SetHandPos(noset)
 
 	if !should then self:AnimationRender() end
 	self:AnimHoldPost(self:GetWeaponEntity())
+
+	if poser and (self.CatPoserPreview or self.PoserAnimationSource or self.PoserHands or self.RHIKPos or self.RHIKAng or self.LHIKPos or self.LHIKAng) then
+		poser.AdjustHands(self, ent, rh, lh, should and weaponToReference)
+	end
 
 	//self.rhmat = rhmat
 	//self.lhmat = lhmat

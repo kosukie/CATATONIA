@@ -6,12 +6,26 @@ SWEP.CooldownDeploy = 1
 SWEP.DeploySnd = {"homigrad/weapons/draw_rifle.mp3", 65, 100, 110}
 
 function SWEP:GetDeployDuration()
+	local poser = hg.weaponPoser
+	local clip = poser and poser.GetAnimation(self, "deploy")
+	if clip then return clip.durationFrames / poser.animationFPS end
 	return self.CooldownDeploy / self.Ergonomics / self:GetStockHandlingMultiplier()
 end
 
 --!! fix ts shit
 function SWEP:Step_HolsterDeploy(time)
 	self.deploy = self:GetDeploy() != 0 and self:GetDeploy() or nil
+	local poser = hg.weaponPoser
+	if self.deploy and poser then
+		if self.CatPoserDeployStamp ~= self.deploy then
+			self.CatPoserDeployStamp = self.deploy
+			if poser.GetAnimation(self, "deploy") then
+				local duration = self:GetDeployDuration()
+				poser.StartKeyframePlayback(self, "deploy", self.deploy - duration, duration)
+			end
+		end
+		poser.AdvanceKeyframePlayback(self, "deploy", time)
+	end
 	--self.holster = self:GetHolster() != 0 and self:GetHolster() or nil
 
 	if self.deploy and self.deploy < time then if self.Deploy_End then self:Deploy_End() end end
@@ -41,6 +55,7 @@ function SWEP:Holster(wep)
 		self.deploy = nil
 	end
 	self.reload = nil
+	if hg.weaponPoser then hg.weaponPoser.CancelKeyframePlayback(self) end
 
 	if self.WorldModelFake then self:PlayAnim("idle", 1, not self.NoIdleLoop) end
 

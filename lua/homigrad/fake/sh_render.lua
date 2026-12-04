@@ -150,6 +150,7 @@ local IsValid, math_Clamp = IsValid, math.Clamp
 		ply.prevragdoll_index = ply.ragdoll_index
 
 		local wep = ply.GetActiveWeapon and ply:GetActiveWeapon()
+		if IsValid(wep) and wep.CatPoserGrip then return end
 
 		local lkp = ent.LookupBone and ent:LookupBone("ValveBiped.Bip01_Head1")
 		if !ent.GetManipulateBoneScale or !lkp then return end
@@ -158,11 +159,16 @@ local IsValid, math_Clamp = IsValid, math.Clamp
 			ply:SetupBones()
 		end
 
-		hg.RenderWeapons(ent, ply)
-
-		ent:SetupBones()
-
-		hg.MainTPIKFunction(ent, ply, wep)
+		local poser = hg.weaponPoser
+		if not (poser and poser.RenderPreview and poser.RenderPreview(ent, ply, wep)) then
+			local function renderWeapon()
+				if not hg.RenderWeapons(ent, ply) then
+					ent:SetupBones()
+					hg.MainTPIKFunction(ent, ply, wep)
+				end
+			end
+			if poser and poser.WithAnimatedWeapon then poser.WithAnimatedWeapon(wep, renderWeapon) else renderWeapon() end
+		end
 
 		if IsValid(ply.OldRagdoll) then
 			hg.SmoothUnfake(ent, ply)

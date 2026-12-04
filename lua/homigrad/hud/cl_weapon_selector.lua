@@ -146,7 +146,7 @@ local function GetIconTexture(icon)
     if texture and not texture:IsError() then return texture end
 end
 
-local function DrawIconMask(texture, x, y, width, height, alpha, distressed)
+local function DrawIconMask(texture, x, y, width, height, alpha, distressed, panel)
     local textureName = texture:GetName()
     local mask = iconMasks[textureName]
     if not mask then
@@ -161,7 +161,9 @@ local function DrawIconMask(texture, x, y, width, height, alpha, distressed)
     end
 
     -- Use the original icon's alpha to keep its orientation and cutouts.
-    render.ClearStencilBufferRectangle(x, y, x + width, y + height, 0)
+    local screenX, screenY = x, y
+    if panel then screenX, screenY = panel:LocalToScreen(x, y) end
+    render.ClearStencilBufferRectangle(screenX, screenY, screenX + width, screenY + height, 0)
     render.SetStencilWriteMask(0xFF)
     render.SetStencilTestMask(0xFF)
     render.SetStencilReferenceValue(1)
@@ -198,17 +200,17 @@ local function DrawIconMask(texture, x, y, width, height, alpha, distressed)
     end
 
     render.SetStencilEnable(false)
-    render.ClearStencilBufferRectangle(x, y, x + width, y + height, 0)
+    render.ClearStencilBufferRectangle(screenX, screenY, screenX + width, screenY + height, 0)
 end
 
-function WS.DrawMonochromeIcon(icon, centerX, centerY, size)
+function WS.DrawMonochromeIcon(icon, centerX, centerY, size, panel)
     local texture = GetIconTexture(icon)
     if not texture or size < 1 then return false end
 
     local aspect = texture:Width() / math.max(1, texture:Height())
     local height = math.max(1, math.floor(math.min(size, size / aspect)))
     local width = math.max(1, math.floor(height * aspect))
-    DrawIconMask(texture, math.floor(centerX - width / 2), math.floor(centerY - height / 2), width, height, 255)
+    DrawIconMask(texture, math.floor(centerX - width / 2), math.floor(centerY - height / 2), width, height, 255, false, panel)
     return true
 end
 

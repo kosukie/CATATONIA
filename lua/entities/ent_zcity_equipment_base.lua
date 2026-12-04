@@ -85,6 +85,7 @@ end
     function ENT:CanWear(entUser)
         local Equipment = entUser:GetNetVar("zc_equipment", {})
         if IsValid(self.WearOwner) then return false end
+        if self.IsZCityNVG and entUser.armors and entUser.armors.face == "nightvision1" then return false end
 
         for _,v in ipairs(Equipment) do
             local Equip = Entity(v)
@@ -106,13 +107,18 @@ end
 --\\ Use function
     function ENT:Use(entUser)
         local CanWear, Slot = self:CanWear(entUser) 
-        if !CanWear then entUser:GetEquipmentBySlot(Slot):Unwear(entUser) return end
+        if not CanWear then
+            local equipment = Slot and entUser:GetEquipmentBySlot(Slot)
+            if IsValid(equipment) then equipment:Unwear(entUser) end
+            return
+        end
 
         self:Wear(entUser)
     end
 --//
 --\\ Wear Unwear functions
     function ENT:Wear(entUser, bDontChangeMaterials, noChange)
+        if self.IsZCityNVG and not noChange and not self:CanWear(entUser) then return end
         if !self.Respawned then -- I'M VERRY SORRY FOR THIS SILLY SHIT, BUT GMOD IS BULLSHIT I CAN'T REMOVE ENT FROM PLAYERS CLEANUP ACTUALY I CAN BUT IS MORE JANKY THAN THAT!!!
             local class = self:GetClass()
             local ent = ents.Create(class)
@@ -187,8 +193,8 @@ end
             entUser:SetNetVar("zc_equipment", Equipment)
 
             local EquipmentBySlot = entUser:GetNetVar("zc_equipment_slot", {})
-            for k,v in pairs(self.SlotOccupation) do
-                EquipmentBySlot[k] = nil
+            for slot, entityIndex in pairs(EquipmentBySlot) do
+                if entityIndex == self:EntIndex() then EquipmentBySlot[slot] = nil end
             end
             entUser:SetNetVar("zc_equipment_slot", EquipmentBySlot)
 
@@ -215,6 +221,10 @@ end
         self:RemoveEFlags(EFL_KEEP_ON_RECREATE_ENTITIES)
         self:DrawShadow(true)
         self:SetEquiped(false)
+        if self.IsZCityNVG then
+            self.PendingNVGToggle = nil
+            self:SetEnabled(false)
+        end
 
         timer.Simple(0,function()
             if !IsValid(self) or !IsValid(entUser) then return end
@@ -324,6 +334,7 @@ end
             if !args[1] or !tonumber(args[1]) then return end
             local Equipment = ply:GetNetVar("zc_equipment", {})
             if not Equipment[tonumber(args[1])] then return end
+            if args[2] and Equipment[tonumber(args[1])] ~= tonumber(args[2]) then return end
             local Equip = Entity(Equipment[tonumber(args[1])])
             if !IsValid(Equip) then return end
 
@@ -337,23 +348,21 @@ end
 
         if ply:Alive() and !organism.otrub then
             local Equipment = ply:GetNetVar("zc_equipment", {})
-            if !Equipment or #Equipment < 1 then return end
-            local tbl = {function()
-                local commands = {}
-                for i = 1, #Equipment do
-                    local Equip = Entity(Equipment[i])
-
-                    for slot, _ in pairs(Equip.SlotOccupation) do
-                        --Equip.IconInv = isstring(Equip.IconOverride) and Material(Equip.IconOverride) or Equip.IconInv or nil -- soon
-                        commands[i] = {
-                            [1] = function()
-                                RunConsoleCommand("hg_drop_new_equipment", i)
-                                return 0
-                            end,
-                            [2] = "Drop:" .. " " .. Equip.PrintName,
-                        }
-                    end
+            local commands = {}
+            for index, entIndex in ipairs(Equipment) do
+                local equip = Entity(entIndex)
+                if IsValid(equip) and not equip.DropEquipmentMark and next(equip.SlotOccupation) then
+                    commands[#commands + 1] = {
+                        function()
+                            RunConsoleCommand("hg_drop_new_equipment", index, entIndex)
+                            return 0
+                        end,
+                        "Drop: " .. equip.PrintName,
+                    }
                 end
+            end
+            if #commands == 0 then return end
+            local tbl = {function()
                 hg.CreateRadialMenu(commands)
                 return -1
             end, "Drop\nEquipment"}

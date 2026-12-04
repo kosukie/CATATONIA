@@ -69,6 +69,7 @@ function hg.AddArmor(ply, equipment, ent)
         return
     end
     equipment = string.Replace(equipment,"ent_armor_","")
+    if equipment == "nightvision1" and hg.GetEquippedNVG(ply) then return false end
     local placement
     for plc, tbl in pairs(hg.armor) do
         placement = tbl[equipment] and tbl[equipment][1] or placement

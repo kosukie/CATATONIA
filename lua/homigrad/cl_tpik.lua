@@ -626,7 +626,31 @@ local durachok = "models/epangelmatikes/e3_elite_suit.mdl"
 
 --hook.Add("PostDrawPlayerRagdoll", "!!!!!!!zcity_PostDrawPlayerRagdollmain", function(ent, ply)
 local ang_head1, ang_head2 = Angle(-90, 0, 220), Angle(-90, 0, -30)
-function hg.MainTPIKFunction(ent, ply, wpn)
+local function captureLeftArm(ent)
+    local clavicle = ent:LookupBone("ValveBiped.Bip01_L_Clavicle") or ent:LookupBone("ValveBiped.Bip01_L_UpperArm")
+    if not clavicle then return end
+    local bones = {}
+    local function capture(index)
+        local matrix = ent:GetBoneMatrix(index)
+        if matrix then bones[index] = Matrix(matrix) end
+    end
+    capture(clavicle)
+    for _, index in ipairs(hg.get_children(ent, clavicle)) do capture(index) end
+    return bones
+end
+
+local function blendLeftArm(ent, bones, weight)
+    for index, natural in pairs(bones) do
+        local posed = ent:GetBoneMatrix(index)
+        if not posed then continue end
+        posed:SetTranslation(LerpVector(weight, natural:GetTranslation(), posed:GetTranslation()))
+        posed:SetAngles(LerpAngle(weight, natural:GetAngles(), posed:GetAngles()))
+        posed:SetScale(LerpVector(weight, natural:GetScale(), posed:GetScale()))
+        ent:SetBoneMatrix(index, posed)
+    end
+end
+
+function hg.MainTPIKFunction(ent, ply, wpn, followRightHand)
     if not IsValid(ply) then return end
     if not ply:IsPlayer() then return end
     if not ply.InVehicle then return end
@@ -636,6 +660,10 @@ function hg.MainTPIKFunction(ent, ply, wpn)
     //print("shouldtpik func: ", SysTime() - systime)
 
     if should then
+        local preview = IsValid(wpn) and wpn.CatPoserPreview
+        local frozenCharacter = preview and preview.frozenCharacter
+        local leftIK = IsValid(wpn) and wpn.CatPoserLeftIK or nil
+        local naturalLeftArm = leftIK and leftIK > 0 and leftIK < 1 and captureLeftArm(ent)
         if ent != ply then
             //ent:SetupBones()
         end
@@ -681,7 +709,7 @@ function hg.MainTPIKFunction(ent, ply, wpn)
         //print("FlashlightPos: ", SysTime() - systime)
 
         //local systime = SysTime()
-        if IsValid(wpn) and (wpn:GetClass() ~= "weapon_hands_sh") and IsValid(ply:GetNetVar("carryent2")) then
+        if not frozenCharacter and leftIK == nil and IsValid(wpn) and (wpn:GetClass() ~= "weapon_hands_sh") and IsValid(ply:GetNetVar("carryent2")) then
             hg.DragHands(ply,wpn)
         end
 		
@@ -692,9 +720,10 @@ function hg.MainTPIKFunction(ent, ply, wpn)
 		end
         
         //print("DragHands: ", SysTime() - systime)
-        hg.DoZManip(ent, ply)
+        if not frozenCharacter and leftIK == nil then hg.DoZManip(ent, ply) end
         //local systime = SysTime()
-        hg.DoTPIK(ply, ent)
+        hg.DoTPIK(ply, ent, followRightHand)
+        if naturalLeftArm then blendLeftArm(ent, naturalLeftArm, leftIK) end
         --hg._DeprecatedDoTPIK(ply, ent)
         //print("DoTPIK: ", SysTime() - systime)
     end
@@ -703,7 +732,7 @@ function hg.MainTPIKFunction(ent, ply, wpn)
         local stammul = math_Clamp(1 - ent.organism.stamina[1] / 90, 0, 1)
 
         local holdingrh = ent:GetManipulateBoneAngles(ent:LookupBone("ValveBiped.Bip01_R_Finger11"))[2] < 0
-        if holdingrh then
+        if holdingrh and not followRightHand then
             local rh = ent:LookupBone("ValveBiped.Bip01_R_Hand")
             local rhmat = ent:GetBoneMatrix(rh)
 
@@ -866,7 +895,7 @@ local function solve(segments, iter, turn)
     return final
 end
 
-function hg.DoTPIK(ply, ent)
+function hg.DoTPIK(ply, ent, followRightHand)
     local ply_spine_index = ent:LookupBone("ValveBiped.Bip01_Head1")
     if !ply_spine_index then return end
     local ply_spine_matrix = ent:GetBoneMatrix(ply_spine_index)
@@ -963,7 +992,11 @@ function hg.DoTPIK(ply, ent)
         ent.dirtymatrixrh = nil
     end*/
 
-    ply.lerp_lh = math.Approach(ply.lerp_lh or 0, lhik2 and 1 or 0, FrameTime() * 2.0 * game.GetTimeScale())//LerpFT(0.1, ply.lerp_lh or 1, lhik2 and 1 or 0)
+    if IsValid(self) and self.CatPoserLeftIK ~= nil then
+        ply.lerp_lh = lhik2 and 1 or 0
+    else
+        ply.lerp_lh = math.Approach(ply.lerp_lh or 0, lhik2 and 1 or 0, FrameTime() * 2.0 * game.GetTimeScale())
+    end
     ply.lerp_rh = math.Approach(ply.lerp_rh or 0, rhik2 and 1 or 0, FrameTime() * 2.0 * game.GetTimeScale())//LerpFT(0.1, ply.lerp_rh or 1, rhik2 and 1 or 0)
 
     local lerp_lh = math.ease.InOutSine(ply.lerp_lh)
@@ -1056,6 +1089,7 @@ function hg.DoTPIK(ply, ent)
                 end
             end
 
+            if rhik2 and hg.weaponPoser then hg.weaponPoser.RollElbow(self, segments, "right") end
             segments = solve(segments, 4)
 
             --[[if lply:IsSuperAdmin() then
@@ -1140,6 +1174,14 @@ function hg.DoTPIK(ply, ent)
         end
     end
     
+    if followRightHand and rhik2 then
+        local delta = followRightHand(ply_r_hand_matrix)
+        if delta and lhik2 and self.PoserHands and self.PoserHands.lock then
+            ply_l_hand_matrix = delta * ply_l_hand_matrix
+            ply.last_lh = ply_l_hand_matrix
+        end
+    end
+
     if lerp_lh != 0 then
         local segments = ply.segmentsl
         
@@ -1192,6 +1234,7 @@ function hg.DoTPIK(ply, ent)
                 end
             end
 
+            if lhik2 and hg.weaponPoser then hg.weaponPoser.RollElbow(self, segments, "left") end
             segments = solve(segments, 4)
 
             --[[if lply:IsSuperAdmin() then

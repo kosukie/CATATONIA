@@ -192,7 +192,7 @@ end
     function ENT:RenderOnBody(entDrawOn, previewModels)
         local fem = ThatPlyIsFemale(entDrawOn)
         local ply = hg.RagdollOwner(entDrawOn) or entDrawOn:IsPlayer() and entDrawOn or nil
-        if !self.ShouldRenderLocaly and IsValid(ply) and !ply:IsLocal() then return end
+        if not previewModels and not self.ShouldRenderLocaly and IsValid(ply) and not ply:IsLocal() then return end
         local models = previewModels or self
         local key = previewModels and self or "renderModel"
         local model = models[key]
@@ -206,6 +206,7 @@ end
             model:SetNoDraw(true)
             model:SetSkin(data.Skin)
             model:SetBodyGroups(data.Bodygroups)
+            if data.ModelColor then model:SetColor(data.ModelColor) end
             model:SetParent(entDrawOn)
             --print(data.BoneMerge)
             if data.BoneMerge then

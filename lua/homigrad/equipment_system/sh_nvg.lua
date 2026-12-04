@@ -1,3 +1,32 @@
+function hg.GetEquippedNVG(ply)
+    if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return end
+    local goggles = ply:GetEquipmentBySlot(ZC_ARMOR_SLOT_EYES)
+    if IsValid(goggles) and goggles.IsZCityNVG then return goggles end
+end
+
+if SERVER then
+    function hg.ToggleEquippedNVG(goggles, ply)
+        if hg.GetEquippedNVG(ply) ~= goggles or goggles.WearOwner ~= ply
+            or not ply.organism or ply.organism.otrub then return end
+
+        local now = CurTime()
+        if (ply.NVG_CD or 0) > now then return end
+        ply.NVG_CD = now + 1
+        goggles.PendingNVGToggle = now
+
+        local enabled = not goggles:GetEnabled()
+        hg.RunZManipAnim(ply, "visordown", not enabled, enabled and 1.5 or 1)
+        timer.Simple(0.5, function()
+            if not IsValid(goggles) or hg.GetEquippedNVG(ply) ~= goggles or goggles.WearOwner ~= ply
+                or goggles.PendingNVGToggle ~= now or not ply.organism or ply.organism.otrub then return end
+            goggles.PendingNVGToggle = nil
+            goggles:SetEnabled(enabled)
+            goggles:OnNVGToggled(ply, enabled)
+        end)
+    end
+    return
+end
+
 local colormodify01 = {
 	["$pp_colour_addr"] = 0,
 	["$pp_colour_addg"] = 0.15,
@@ -51,6 +80,18 @@ local function DrawNoise(amt, alpha)
 	end
 end
 
+function hg.DrawNVGVisor(material, alpha, shade)
+    local viewPunch = GetViewPunchAngles()
+    local w, h = ScrW(), ScrH()
+    local x = -w * 0.25
+    surface.SetDrawColor(shade, shade, shade, alpha)
+    surface.SetMaterial(material)
+    surface.DrawTexturedRect(x - viewPunch.r * 6, -20 - viewPunch.x * 6, w * 1.5, h + 40)
+    surface.SetDrawColor(0, 0, 0, alpha)
+    surface.DrawRect(x, h + 20 - viewPunch.x * 6, w * 1.5, h + 40)
+    surface.DrawRect(x, -h - 40 - viewPunch.x * 6, w * 1.5, h + 40)
+end
+
 function RenderNVGOverlay(self, ply)
 	if not self:GetEnabled() then
 		hg.DrawFirstPersonHelmet(self,ply)
@@ -91,13 +132,5 @@ function RenderNVGOverlay(self, ply)
 
 	DrawNoise(500,25)
 
-	surface.SetDrawColor(255, 255, 255, 255)
-	surface.SetMaterial(overlayMaterial)
-
-	local viewpunching = GetViewPunchAngles()
-	local w, h = ScrW(), ScrH()
-	surface.DrawTexturedRect(-w + (w * 1.5) / 2 - viewpunching.r * 6, -20 - viewpunching.x * 6, w * 1.5, h + 40)
-	surface.SetDrawColor(0, 0, 0, 255)
-	surface.DrawRect(-w + (w * 1.5) / 2, (h + 20) - viewpunching.x * 6, w * 1.5, h + 40)
-	surface.DrawRect(-w + (w * 1.5) / 2, -(h + 40) - viewpunching.x * 6, w * 1.5, h + 40)
+	hg.DrawNVGVisor(overlayMaterial, 255, 255)
 end

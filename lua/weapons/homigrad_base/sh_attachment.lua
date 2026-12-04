@@ -137,6 +137,41 @@ local vecZero = Vector(0, 0, 0)
 local vecadd = Vector(0,0,0)
 local hg_attachment_draw_distance = ConVarExists("hg_attachment_draw_distance") and GetConVar("hg_attachment_draw_distance") or CreateClientConVar("hg_attachment_draw_distance", 0, true, nil, "distance to draw attachments", 0, 4096)
 
+local function posedAttachment(wep, id, pos, ang, preview, skipFrame)
+	if preview and not skipFrame then
+		preview.attachmentFrames[id] = {Vector(pos), Angle(ang)}
+	end
+	local draft = preview and preview.attachmentDraft and preview.attachmentDraft[id]
+	local saved = wep.PoserAttachmentPoses and wep.PoserAttachmentPoses[id]
+	local offsetPos = draft and Vector(unpack(draft.Pos)) or saved and saved.Pos
+	local offsetAng = draft and Angle(unpack(draft.Ang)) or saved and saved.Ang
+	if not offsetPos or offsetPos == vector_origin and offsetAng == angle_zero then return pos, ang end
+	local newPos, newAng = LocalToWorld(offsetPos, offsetAng, pos, ang)
+	return newPos, newAng, true
+end
+
+local function aomFlashlightPose(wep, muzzle, preview, skipFrame)
+	return posedAttachment(wep, "aom_flashlight", muzzle.Pos + muzzle.Ang:Forward() * 4, muzzle.Ang, preview, skipFrame)
+end
+
+local function boneMergeAnchor(model, parent)
+	for bone = 0, model:GetBoneCount() - 1 do
+		local match = parent:LookupBone(model:GetBoneName(bone))
+		local matrix = match and parent:GetBoneMatrix(match)
+		if matrix then return matrix:GetTranslation(), matrix:GetAngles() end
+	end
+	return parent:GetPos(), parent:GetAngles()
+end
+
+local function offsetMergedBones(model)
+	local offset = model.CatatoniaAttachmentBoneOffset
+	if not offset then return end
+	for bone = 0, model:GetBoneCount() - 1 do
+		local matrix = model:GetBoneMatrix(bone)
+		if matrix then model:SetBoneMatrix(bone, offset * matrix) end
+	end
+end
+
 function SWEP:DrawAttachments()
 	local owner = self:GetOwner()
 	self.attacments = self:GetNetVar("attachments",{})
@@ -151,13 +186,13 @@ function SWEP:DrawAttachments()
 	if SERVER then return end
 
 	local gun = self:GetWeaponEntity()
-	local att = self:GetMuzzleAtt(self:GetWM(), true)
-	if not att then return end
-	local pos, ang = att.Pos, att.Ang
+	local muzzle = self:GetMuzzleAtt(self:GetWM(), true)
+	if not muzzle then return end
+	local pos, ang = muzzle.Pos, muzzle.Ang
 	
 	local available = self.availableAttachments
 
-	if not IsValid(gun) or not att then return end
+	if not IsValid(gun) then return end
 	
 	if self.attachments == nil and CLIENT then
 		self:SyncAtts()
@@ -179,8 +214,12 @@ function SWEP:DrawAttachments()
 	self.modelAtt = self.modelAtt or {}
 	local flagRemovehuy = false
 	for plc,att in pairs(self.attachments) do
-		if plc == "aom_light" then continue end
-		local attdata = hg.attachments[plc][att[1]]
+		if plc == "aom_light" then
+			if self.CatPoserPreview and att[1] == "aom_flashlight" then aomFlashlightPose(self, muzzle, self.CatPoserPreview) end
+			continue
+		end
+		local attdata = hg.attachments[plc] and hg.attachments[plc][att[1]]
+		if not attdata then continue end
 		
 		local tblhuy = self:HasAttachment(plc) and available[plc] and ((available[plc][att[1]] and istable(available[plc][att[1]]) and available[plc][att[1]][2]) or (istable(available[plc]["removehuy"]) and available[plc]["removehuy"][attdata.mountType] or available[plc]["removehuy"]))
 		if tblhuy then flagRemovehuy = true end
@@ -199,16 +238,25 @@ function SWEP:DrawAttachments()
 		if not self:HasAttachment(plc,att[1]) then continue end
 
 		local model = self.modelAtt[plc]
+		if IsValid(model) and model.CatatoniaAttachmentID ~= att[1] then model:Remove() end
 		
 		if owner ~= LocalPlayer() and hg_attachment_draw_distance:GetInt() ~= 0 and (hg_attachment_draw_distance:GetInt() ^ 2) < ((LocalPlayer():GetPos() - gun:GetPos()):LengthSqr()) and not attdata.shouldalwaysdraw then if IsValid(model) then model:Remove() end continue end
 		
 		if not IsValid(model) and attdata[2] and attdata[2] ~= "" then
 			self.modelAtt[plc] = ClientsideModel(attdata[2])
 			model = self.modelAtt[plc]
-			model:SetNoDraw(true)
+			if IsValid(model) then
+				model.CatatoniaAttachmentID = att[1]
+				model:SetNoDraw(true)
+			end
 		end
 		
-		if not IsValid(model) then continue end
+		if not IsValid(model) then
+			if self.CatPoserPreview and attdata[2] and attdata[2] ~= "" then
+				self:Attachment_Transform(nil, pos, ang, plc, att, attdata, available)
+			end
+			continue
+		end
 
 		if attdata[4] and not table.IsEmpty(attdata[4]) then
 			for index, mat in pairs(attdata[4]) do
@@ -274,24 +322,49 @@ function SWEP:Attachment_Transform(model,pos,ang,plc,att,attdata,available)
 
 	local _, ang = LocalToWorld(vecZero, addAng, vecZero, ang)
 
-	if attdata.transformFunction then
+	if IsValid(model) and attdata.transformFunction then
 		attdata.transformFunction(self,model,vecadd,ang)
 	end
 
-	if attdata.bBonemerge and not model.bBonemerged then
-		model:SetParent(self:GetWM())
-		model:AddEffects(EF_BONEMERGE)
-		model.bBonemerged = true
+	local parent = self:GetWM()
+	if IsValid(model) and attdata.bBonemerge and IsValid(parent) then
+		if not model.bBonemerged then
+			model:SetParent(parent)
+			model:AddEffects(EF_BONEMERGE)
+			model:AddCallback("BuildBonePositions", offsetMergedBones)
+			model.bBonemerged = true
+		end
+		local basePos, baseAng, shiftedPos, shiftedAng, shifted
+		if self.CatPoserPreview or self.PoserAttachmentPoses and self.PoserAttachmentPoses[att[1]] then
+			basePos, baseAng = boneMergeAnchor(model, parent)
+			shiftedPos, shiftedAng, shifted = posedAttachment(self, att[1], basePos, baseAng, self.CatPoserPreview)
+		end
+		if shifted then
+			local base, target = Matrix(), Matrix()
+			base:SetTranslation(basePos)
+			base:SetAngles(baseAng)
+			target:SetTranslation(shiftedPos)
+			target:SetAngles(shiftedAng)
+			model.CatatoniaAttachmentBoneOffset = target * base:GetInverse()
+			model:InvalidateBoneCache()
+		elseif model.CatatoniaAttachmentBoneOffset then
+			model.CatatoniaAttachmentBoneOffset = nil
+			model:InvalidateBoneCache()
+		end
+	else
+		pos, ang = posedAttachment(self, att[1], vecadd, ang, self.CatPoserPreview)
+		if not IsValid(model) then return end
 	end
 
 	if attdata.fScale and not model.bScaled then
 		model:SetModelScale(attdata.fScale,0)
 	end
+	if model.bBonemerged then pos = vecadd end
 	--model:SetParent(self:GetWM())
-	model:SetRenderOrigin(vecadd)
+	model:SetRenderOrigin(pos)
 	model:SetRenderAngles(ang)
 
-	model:SetPos(vecadd)
+	model:SetPos(pos)
 	model:SetAngles(ang)
 	
 	model:SetupBones()
@@ -360,10 +433,10 @@ function SWEP:Attachment_Transform(model,pos,ang,plc,att,attdata,available)
 			model2.submats = true
 		end
 
-		model2:SetRenderOrigin(vecadd)
+		model2:SetRenderOrigin(pos)
 		model2:SetRenderAngles(ang)
 
-		model2:SetPos(vecadd)
+		model2:SetPos(pos)
 		model2:SetAngles(ang)
 
 		model2:SetupBones()
@@ -456,6 +529,7 @@ if CLIENT then
 		end
 
 		local muzzle = self:GetMuzzleAtt(self:GetWM(), true)
+		if not muzzle then return end
 		if not IsValid(self.aomProjectedLight) then
 			self.aomProjectedLight = ProjectedTexture()
 			if not IsValid(self.aomProjectedLight) then return end
@@ -465,8 +539,10 @@ if CLIENT then
 		end
 
 		local light = self.aomProjectedLight
-		light:SetPos(muzzle.Pos + muzzle.Ang:Forward() * 4)
-		light:SetAngles(muzzle.Ang)
+		local session = hg.weaponPoser and hg.weaponPoser.session
+		local pos, ang = aomFlashlightPose(self, muzzle, session and session.wep == self and session, true)
+		light:SetPos(pos)
+		light:SetAngles(ang)
 		light:Update()
 	end
 
@@ -680,227 +756,252 @@ if CLIENT then
 		local att = args[1]
 		net.Start("ZB_AttachDrop")
 		net.WriteString(att)
+		net.WriteBool(args[2] == "equipped")
 		net.SendToServer()
 	end)
 
-	local CreateMenu
-	local menuPanel
-	local function dropAttachment(att)
-		RunConsoleCommand("ZB_AttachDrop", att)
-	end
+	local chalk = Color(235, 235, 235)
+	local ash = Color(158, 158, 158)
+	local titleFont = "CatatoniaAttachmentsTitle"
+	local noteFont = "CatatoniaAttachmentsNote"
+	local fontScale
 
-	local function removeAttachment(att)
-		RunConsoleCommand("ZB_AttachRemove", att)
-		/*timer.Simple(0.6,function()
-			if IsValid(menuPanel) then
-				CreateMenu()
-			end
-		end)*/
-	end
-
-	local function addAttachment(att)
-		RunConsoleCommand("ZB_AttachAdd", att)
-		/*timer.Simple(0.6,function()
-			if IsValid(menuPanel) then
-				CreateMenu()
-			end
-		end)*/
-	end
-
-	surface.CreateFont("AttachFONT", {
-		font = "Bahnschrift",
-		size = ScreenScale(5),
-		extended = true,
-		weight = 500,
-		antialias = true
-	})
-
-	local plyAttachments = {}
-	local weaponAttachments = {}
-	local drop = false
-	local gray = Color(200, 200, 200)
-	local red = Color(75,25,25)
-	local redselected = Color(150,0,0)
-	local blue = Color(200, 200, 255)
-	local black = Color(24,24,24)
-	local whitey = Color(255, 255, 255)
-	local chosen2
-	local doubleclick
-
-	local blurMat = Material("pp/blurscreen")
-    local Dynamic = 0
-	
-	local function refreshtbl()
-		local tblcpy = {}
-
-		local inv = lply:GetNetVar("Inventory")
-		if inv == nil then return end
-
-		local tbl = inv["Attachments"]
-		local wep = lply:GetActiveWeapon()
-		local achtbl = {}
+	local function attachmentList(ply)
+		local items = {}
+		local inventory = ply:GetNetVar("Inventory") or {}
+		local wep = ply:GetActiveWeapon()
+		for _, id in pairs(inventory.Attachments or {}) do
+			items[#items + 1] = {id, false}
+		end
 		if IsValid(wep) and ishgweapon(wep) then
-			achtbl = lply:GetActiveWeapon():GetNetVar("attachments")
-		end
-		
-		for i, att in pairs(tbl) do
-			if !att then continue end
-			table.insert(tblcpy, {att, false})
-		end
-
-		if achtbl then
-			for i, att in pairs(achtbl) do
-				if !att or !next(att) then continue end
-				table.insert(tblcpy, {att[1], true})
+			for slot, entry in pairs(wep:GetNetVar("attachments", {})) do
+				local id = entry[1]
+				if id and id ~= "empty" then
+					local options = wep.availableAttachments[slot]
+					local fixed = slot ~= "aom_light" and (not options or options.cannotremove)
+					items[#items + 1] = {id, true, slot, fixed}
+				end
 			end
 		end
-
-		return tblcpy
+		return items
 	end
 
-	hg.GetAttachmentsInv = refreshtbl
+	function hg.GetAttachmentsInv()
+		return attachmentList(LocalPlayer())
+	end
 
-	hook.Add("OnNetVarSet", "attachmentPanelRefresh", function(index, key, var)
-		if key == "Inventory" or key == "attachments" and Entity(index) == lply:GetActiveWeapon() then
-			if IsValid(hg.attachmentsMenuPanel) and hg.attachmentsMenuPanel.RefreshTbl then
-				hg.attachmentsMenuPanel:RefreshTbl()
+	local function menuButton(parent, text)
+		local button = parent:Add("DButton")
+		button:SetText("")
+		function button:Paint(w, h)
+			hg.VGUI.PaintWONPanel(w, h, self:IsEnabled() and (self:IsHovered() or self:IsDown()))
+			draw.SimpleText(text, noteFont, w * 0.5, h * 0.5, self:IsEnabled() and chalk or ash, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		end
+		return button
+	end
+
+	local function createAttachmentCard(scroll, item, s)
+		local id, equipped, slot, fixed = unpack(item, 1, 4)
+		local name = hg.attachmentslaunguage[id]
+		local path = hg.attachmentsIcons[id]
+		local icon = path and Material(path)
+		local mark = string.upper(slot or hg.GetAttachmentTab(id) or "MOD")
+		local card = vgui.Create("DButton")
+		scroll:AddItem(card)
+		card:Dock(TOP)
+		card:DockMargin(0, 0, 0, s(6))
+		card:DockPadding(s(92), s(8), s(10), s(8))
+		card:SetTall(s(54))
+		card:SetText("")
+
+		local drop = menuButton(card, "DROP")
+		drop:Dock(RIGHT)
+		drop:DockMargin(s(10), s(4), 0, s(4))
+		drop:SetWide(s(66))
+		drop:SetEnabled(not fixed)
+		function drop:DoClick()
+			RunConsoleCommand("ZB_AttachDrop", id, equipped and "equipped" or "inventory")
+		end
+		if fixed then drop:SetTooltip("This attachment is fixed to the weapon.") end
+
+		local status = card:Add("DLabel")
+		status:Dock(BOTTOM)
+		status:SetTall(s(15))
+		status:SetFont(noteFont)
+		status:SetText(equipped and "EQUIPPED" or "AVAILABLE")
+		status:SetTextColor(ash)
+
+		local label = card:Add("DLabel")
+		label:Dock(FILL)
+		label:SetFont("ZCity_Tiny")
+		label:SetText(name)
+		label:SetTextColor(chalk)
+		card:SetTooltip(name)
+
+		function card:Paint(w, h)
+			local active = self:IsHovered() or self:IsDown() or drop:IsHovered()
+			local shade = active and 42 or 24
+			surface.SetDrawColor(shade, shade, shade, 245)
+			surface.DrawRect(0, 0, w, h)
+			hg.VGUI.DrawWONFrame(0, 0, w, h, active and 255 or 124, true)
+			if not (icon and hg.WeaponSelector.DrawMonochromeIcon(icon, s(40), h * 0.5, s(38), self)) then
+				draw.SimpleText(mark, noteFont, s(40), h * 0.5, ash, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			end
+			surface.SetDrawColor(255, 255, 255, active and 110 or 42)
+			surface.DrawRect(s(79), s(10), 1, h - s(20))
 		end
-	end)
 
-	local clr_blackalpha = Color(0, 0, 0, 100)
-
-	CreateMenu = function()
-		if IsValid(hg.attachmentsMenuPanel) then
-			hg.attachmentsMenuPanel:Remove()
-			hg.attachmentsMenuPanel = nil
+		function card:DoClick()
+			if not equipped then RunConsoleCommand("ZB_AttachAdd", id) end
 		end
-	
-		local tblcpy = refreshtbl()
 
-		local frame = vgui.Create( "ZFrame" )
+		function card:DoRightClick()
+			if equipped and not fixed then RunConsoleCommand("ZB_AttachRemove", id) end
+		end
+	end
+
+	local function createAttachmentsMenu()
+		if IsValid(hg.attachmentsMenuPanel) then hg.attachmentsMenuPanel:Remove() end
+
+		local scale = math.Clamp(math.min(ScrH() / 1080, ScrW() / 960), 0.4, 1.6)
+		local function s(px) return math.Round(px * scale) end
+		if fontScale ~= scale then
+			fontScale = scale
+			surface.CreateFont(titleFont, {
+				font = hg.CatatoniaMenuFont,
+				size = math.max(16, s(30)),
+				weight = 600,
+				extended = true
+			})
+			surface.CreateFont(noteFont, {
+				font = "Consolas",
+				size = math.max(10, s(14)),
+				weight = 700,
+				extended = true
+			})
+		end
+
+		local frame = vgui.Create("EditablePanel")
 		hg.attachmentsMenuPanel = frame
-		frame:SetTitle("")
-		frame:SetSize( ScrW() / 3, ScrH() / 2 )
-		frame:SetPos( ScrW() * 0.5 - frame:GetWide() * 0.5,ScrH() + 500 )
+		frame:SetSize(s(570), s(530))
+		frame:DockPadding(s(18), s(14), s(18), s(14))
+		frame:Center()
 		frame:MakePopup()
 		frame:SetKeyboardInputEnabled(false)
-
 		frame:SetAlpha(0)
-	
-		frame:MoveTo(frame:GetX(), ScrH() / 2 - frame:GetTall() / 2, 0.5, 0, 0.3, function() end)
-		frame:AlphaTo( 255, 0.2, 0.1, nil )
+		frame:AlphaTo(255, 0.2)
 
-		function frame:First()
-		end 
-
-		local lbl = vgui.Create("DLabel", frame)
-		lbl:SetText( "" )
-		lbl:SetFont("ZCity_Tiny")
-		lbl:SetSize(0, ScreenScaleH(15))
-		lbl:Dock(BOTTOM)
-		lbl:DockMargin(10,0,0,10)
-
-		lbl.Paint = function(self, w, h)
-			draw.SimpleText("LMB - Add attachment | RMB - remove attachment", "ZCity_Tiny", w * 0.5, h * 0.5, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		function frame:Paint(w, h)
+			surface.SetDrawColor(9, 9, 9, 180)
+			surface.DrawRect(0, 0, w, h)
+			hg.VGUI.DrawWONFrame(0, 0, w, h, 180, true)
 		end
 
-		local scroll = vgui.Create("DScrollPanel",frame)
+		local header = frame:Add("DPanel")
+		header:Dock(TOP)
+		header:SetTall(s(44))
+		header:DockMargin(0, 0, 0, s(10))
+		function header:Paint(w, h)
+			draw.SimpleText("ATTACHMENTS", titleFont, 0, s(18), chalk, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			surface.SetDrawColor(255, 255, 255, 78)
+			surface.DrawRect(0, h - 1, w, 1)
+		end
+
+		local close = menuButton(header, "CLOSE")
+		close:Dock(RIGHT)
+		close:DockMargin(0, 0, 0, s(12))
+		close:SetWide(s(72))
+		function close:DoClick()
+			frame:Remove()
+		end
+
+		local footer = frame:Add("DPanel")
+		footer:Dock(BOTTOM)
+		footer:SetTall(s(34))
+		footer:DockMargin(0, s(10), 0, 0)
+		local hint = "LMB — ATTACH | RMB — DETACH"
+		function footer:Paint(w, h)
+			surface.SetDrawColor(255, 255, 255, 78)
+			surface.DrawRect(0, 0, w, 1)
+			surface.SetFont(noteFont)
+			local hintWidth, hintHeight = surface.GetTextSize(hint)
+			local keyWidth = surface.GetTextSize("LMB")
+			local rightKeyOffset = surface.GetTextSize("LMB — ATTACH | ")
+			local x = math.floor((w - hintWidth) * 0.5)
+			local y = math.floor((h - hintHeight) * 0.5)
+			local padding = s(3)
+			surface.SetDrawColor(255, 255, 255, 140)
+			surface.DrawOutlinedRect(x - padding, y - padding, keyWidth + padding * 2, hintHeight + padding * 2)
+			surface.DrawOutlinedRect(x + rightKeyOffset - padding, y - padding, keyWidth + padding * 2, hintHeight + padding * 2)
+			draw.SimpleText(hint, noteFont, x, y, chalk)
+		end
+
+		local scroll = frame:Add("DScrollPanel")
 		scroll:Dock(FILL)
-		frame.scroll = scroll
-	
-		local sbar = scroll:GetVBar()
-		sbar:SetHideButtons(true)
-
-		function sbar:Paint(w, h)
-			draw.RoundedBox(0, 0, 0, w, h, clr_blackalpha)
+		function scroll:Paint(w, h)
+			if not frame.HasAttachments then
+				draw.SimpleText("NO ATTACHMENTS", noteFont, w * 0.5, h * 0.5, ash, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			end
 		end
 
-		function sbar.btnGrip:Paint(w, h)
-			self.lerpcolor = Lerp(FrameTime() * 10, self.lerpcolor or 0.2,(self:IsHovered() and 1 or 0.2))
-			local shade = 100 * self.lerpcolor
-			surface.SetDrawColor(shade, shade, shade, 220)
+		local bar = scroll:GetVBar()
+		bar:SetWide(s(8))
+		bar:SetHideButtons(true)
+		function bar:Paint(w, h)
+			surface.SetDrawColor(23, 23, 23, 255)
+			surface.DrawRect(0, 0, w, h)
+		end
+		function bar.btnGrip:Paint(w, h)
+			local shade = (self:IsHovered() or bar.Dragging) and 235 or 108
+			surface.SetDrawColor(shade, shade, shade, 255)
 			surface.DrawRect(0, 0, w, h)
 		end
 
-		scroll.Think = function()
-			//tblcpy = refreshtbl()
+		function frame:RefreshTbl()
+			local ply = LocalPlayer()
+			self.ActiveWeapon = ply:GetActiveWeapon()
+			local items = attachmentList(ply)
+			table.sort(items, function(a, b)
+				if a[2] ~= b[2] then return a[2] end
+				local nameA = hg.attachmentslaunguage[a[1]] or a[1]
+				local nameB = hg.attachmentslaunguage[b[1]] or b[1]
+				if nameA == nameB then return a[1] < b[1] end
+				return nameA < nameB
+			end)
+
+			local offset = bar:GetScroll()
+			self.HasAttachments = false
+			scroll:Clear()
+			for _, item in ipairs(items) do
+				if hg.attachmentslaunguage[item[1]] then
+					createAttachmentCard(scroll, item, s)
+					self.HasAttachments = true
+				end
+			end
+			scroll:InvalidateLayout(true)
+			bar:SetScroll(offset)
 		end
 
-		function frame:RefreshTbl()
-			tblcpy = refreshtbl()
-
-			if IsValid(scroll) then
-				scroll:Remove()
-			end
-
-			scroll = vgui.Create("DScrollPanel", frame)
-			scroll:Dock(FILL)
-			frame.scroll = scroll
-			
-			table.sort(tblcpy, function(a, b) return ((string.byte(a[1][1], 1, 1) + (a[2] and 9999 or 0)) > (string.byte(b[1][1], 1, 1) + (b[2] and 9999 or 0))) end)
-			for k, v in pairs(tblcpy) do
-				if !hg.attachmentslaunguage[v[1]] then continue end
-				local but = vgui.Create("DButton")
-				but:SetText( hg.attachmentslaunguage[v[1]]..(v[2] and " - on the weapon" or "") )
-				but:SetFont("ZCity_Tiny")
-				but:Dock( TOP )
-				but:DockMargin( 0, 0, 0, 5 )
-				but:SetSize(0, ScreenScaleH(20))
-
-				local but2 = vgui.Create("DButton", but)
-				but2:SetText( "Drop" )
-				but2:SetFont("ZCity_SuperTiny")
-				but2:Dock( RIGHT )
-
-				but2.Paint = function(self, w, h)
-					hg.VGUI.PaintWONPanel(w, h, self:IsHovered())
-				end
-
-				but2.DoClick = function()
-					dropAttachment(v[1])
-				end
-
-				but.Paint = function(self, w, h)
-					hg.VGUI.PaintWONPanel(w, h, v[2] or self:IsHovered(), true)
-				end
-	
-				local img = vgui.Create("DImage", but)
-				img:SetSize(ScreenScaleH(20), ScreenScaleH(20))
-				img:Dock(LEFT)
-				img:DockMargin( 5, 0, 0, 0 )
-				if hg.attachmentsIcons[v[1]] then
-					img:SetImage( hg.attachmentsIcons[v[1]] )
-				end
-
-				/*but.Think = function()
-					if !hg.attachmentslaunguage[tblcpy[k][1]] then return end
-	
-					img:SetImage( hg.attachmentsIcons[tblcpy[k][1]] )
-	
-					but:SetText( hg.attachmentslaunguage[tblcpy[k][1]]..(tblcpy[k][2] and " - on the weapon" or "") )
-				end*/
-	
-				but.DoClick = function()
-					if v[2] then return end
-	
-					addAttachment(v[1])
-				end
-	
-				but.DoRightClick = function()
-					if !v[2] then return end
-	
-					removeAttachment(v[1])
-				end
-	
-				scroll:AddItem(but)
-			end
+		function frame:Think()
+			if self.ActiveWeapon ~= LocalPlayer():GetActiveWeapon() then self:RefreshTbl() end
 		end
 
 		frame:RefreshTbl()
 	end
 
-	concommand.Add("hg_get_attachments", function(ply, cmd, args)
-		CreateMenu()
+	hook.Add("OnNetVarSet", "attachmentPanelRefresh", function(index, key)
+		local ply = LocalPlayer()
+		local frame = hg.attachmentsMenuPanel
+		if not IsValid(frame) or not IsValid(ply) then return end
+		local ent = Entity(index)
+		if (key == "Inventory" and ent == ply) or (key == "attachments" and ent == ply:GetActiveWeapon()) then
+			frame:RefreshTbl()
+		end
 	end)
+
+	hook.Add("OnScreenSizeChanged", "CatatoniaAttachmentsResize", function()
+		if IsValid(hg.attachmentsMenuPanel) then createAttachmentsMenu() end
+	end)
+
+	concommand.Add("hg_get_attachments", createAttachmentsMenu)
 end

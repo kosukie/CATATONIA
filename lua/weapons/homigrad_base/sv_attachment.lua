@@ -188,80 +188,92 @@ function hg.AddAttachmentForce(ply,wep,att)
 	end)
 end
 
-net.Receive("ZB_AttachRemove", function(len, ply)
-	local att = net.ReadString()
+local function spawnDroppedAttachment(ply, id)
+	local item = ents.Create("ent_att_" .. id)
+	if not IsValid(item) then return false end
+	item:SetPos(ply:EyePos())
+	item:SetAngles(ply:EyeAngles())
+	item:Spawn()
+	if not IsValid(item) then return false end
+
+	local phys = item:GetPhysicsObject()
+	if IsValid(phys) then phys:SetVelocity(ply:EyeAngles():Forward() * 100) end
+	return true
+end
+
+local function removeEquippedAttachment(ply, id, drop)
+	if not IsValid(ply) or not ply:Alive() or not ply.inventory or not ply.organism
+		or ply.organism.larmamputated or ply.organism.rarmamputated then return end
 	local wep = ply:GetActiveWeapon()
-	if not IsValid(wep) or not wep.attachments then return end
-	if wep:GetNWFloat("addAttachment", 0) + 1 > CurTime() then return end
-	if not IsValid(ply) then return end
-	if ply.organism.larmamputated or ply.organism.rarmamputated then return end
-	if att == "aom_flashlight" then
-		if not hg.HasAoMFlashlight(wep) then return end
-		wep:AttachAnim()
-		timer.Simple(0.5, function()
-			if not IsValid(ply) or not ply:Alive() or not hg.HasAoMFlashlight(wep) or wep:GetOwner() ~= ply then return end
+	if not IsValid(wep) or not wep.attachments or wep:GetNWFloat("addAttachment", 0) + 1 > CurTime() then return end
 
-			wep.attachments.aom_light = nil
-			wep:SetNetVar("AoMFlashlightOn", false)
-			wep:SyncAtts()
-			table.insert(ply.inventory.Attachments, att)
-			ply:SetNetVar("Inventory", ply.inventory)
-			wep:EmitSound(attachsounds[math.random(#attachsounds)], 40)
-		end)
-		return
-	end
-	--[[if table.HasValue(ply.inventory.Attachments, att) then
-		ply:ChatPrint("You already have that attachment.")
-		return
-	end--]]
-
-	local placement = nil
-	for plc, tbl in pairs(hg.attachments) do
-		placement = tbl[att] and tbl[att][1] or placement
+	local slot
+	for placement, definitions in pairs(hg.attachments) do
+		if definitions[id] then
+			slot = placement
+			break
+		end
 	end
 
-	if not placement then return end
-	if wep.attachments[placement][1] != att then return end
-	if table.IsEmpty(wep.attachments[placement]) or wep.attachments[placement][1] == "empty" then return end
-	if wep.availableAttachments[placement].cannotremove then return end
-	ply.inventory.Attachments[#ply.inventory.Attachments + 1] = att
-	local i
-	for n, atta in pairs(wep.availableAttachments[placement]) do
-		i = istable(atta) and atta[1] == "empty" and n or i
+	local attached = slot and wep.attachments[slot]
+	if id == "empty" or not attached or attached[1] ~= id then return end
+	local aom = slot == "aom_light"
+	if aom and not hg.HasAoMFlashlight(wep) then return end
+
+	local options = wep.availableAttachments[slot]
+	if not aom and (not options or options.cannotremove) then return end
+	local empty
+	for _, entry in pairs(options or {}) do
+		if istable(entry) and entry[1] == "empty" then
+			empty = entry
+			break
+		end
 	end
-	
+
 	wep:AttachAnim()
 	timer.Simple(0.5, function()
-		if IsValid(wep) then
-			if wep.attachments[placement][1] != att then return end
-			wep.attachments[placement] = i and wep.availableAttachments[placement][i] or {}
-			ply:SetNetVar("Inventory",ply.inventory)
-			wep:SyncAtts()
-			wep:EmitSound(attachsounds[math.random(#attachsounds)], 40)
+		if not IsValid(ply) or not ply:Alive() or not ply.inventory or not IsValid(wep)
+			or ply:GetActiveWeapon() ~= wep or wep:GetOwner() ~= ply
+			or not wep.attachments or wep.attachments[slot] ~= attached then return end
+		if drop then
+			if not spawnDroppedAttachment(ply, id) then return end
+		else
+			table.insert(ply.inventory.Attachments, id)
+			ply:SetNetVar("Inventory", ply.inventory)
 		end
+
+		if aom then
+			wep.attachments[slot] = nil
+			wep:SetNetVar("AoMFlashlightOn", false)
+		else
+			wep.attachments[slot] = empty or {}
+		end
+		wep:SyncAtts()
+		wep:EmitSound(attachsounds[math.random(#attachsounds)], 40)
 	end)
+end
+
+net.Receive("ZB_AttachRemove", function(_, ply)
+	removeEquippedAttachment(ply, net.ReadString(), false)
 end)
 
 net.Receive("ZB_AttachDrop", function(len, ply)
-	local att = net.ReadString()
-	local placement = nil
-	for plc, tbl in pairs(hg.attachments) do
-		placement = tbl[att] and tbl[att][1] or placement
+	local id = net.ReadString()
+	if len > (#id + 1) * 8 and net.ReadBool() then
+		removeEquippedAttachment(ply, id, true)
+		return
 	end
+	local inventory = IsValid(ply) and ply.inventory and ply.inventory.Attachments
+	if not inventory or not table.HasValue(inventory, id) then return end
 
-	if not placement then return end
-
-	if not table.HasValue(ply.inventory["Attachments"],att) then return end
-
-	if hg.attachments[placement][att] then
-		local attEnt = ents.Create("ent_att_" .. att)
-		attEnt:Spawn()
-		attEnt:SetPos(ply:EyePos())
-		attEnt:SetAngles(ply:EyeAngles())
-		local phys = attEnt:GetPhysicsObject()
-		if IsValid(phys) then phys:SetVelocity(ply:EyeAngles():Forward() * 100) end
-		if IsValid(attEnt) then table.RemoveByValue(ply.inventory.Attachments, att) end
-		ply:SetNetVar("Inventory",ply.inventory)
+	for _, definitions in pairs(hg.attachments) do
+		if definitions[id] then
+			if spawnDroppedAttachment(ply, id) then
+				table.RemoveByValue(inventory, id)
+				ply:SetNetVar("Inventory", ply.inventory)
+			end
+			return
+		end
 	end
 end)
 
