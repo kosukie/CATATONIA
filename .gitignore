@@ -1,3 +1,7 @@
+/materials/**
+!/materials/**/
+/models/**
+!/models/**/
 /particles
 /resource/*
 !/resource/fonts/
